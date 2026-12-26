@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { authorizeMedia } from './privateAccess';
 import { MemoryVideo } from './videoLibrary';
 
 const root = () => process.env.DRIVE_VIDEO_FOLDER_ID;
@@ -10,15 +10,6 @@ let token: { value: string; expires: number } | undefined;
 let cached: { entries: Entry[]; expires: number } | undefined;
 let syncing: Promise<Entry[]> | undefined;
 const thumbs = new Map<string, { bytes: ArrayBuffer; type: string; expires: number }>();
-
-export function authorizeMedia(request: Request): Response | null {
-  const password = process.env.MEDIA_ACCESS_PASSWORD;
-  const supplied = request.headers.get('authorization');
-  const digest = (value: string) => createHash('sha256').update(value).digest();
-  const expected = 'Basic ' + Buffer.from(`memories:${password || ''}`).toString('base64');
-  if (password && supplied && timingSafeEqual(digest(supplied), digest(expected))) return null;
-  return new Response('Private library. Sign in as memories.', { status: 401, headers: { 'WWW-Authenticate': 'Basic realm="Little Memories", charset="UTF-8"', 'Cache-Control': 'no-store' } });
-}
 
 async function accessToken() {
   if (token && token.expires > Date.now()) return token.value;

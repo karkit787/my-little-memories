@@ -1,6 +1,7 @@
 import { connection } from 'next/server';
 import { MOCK_VIDEOS } from '@/data/videoLibrary';
-import { authorizeMedia, driveEnabled, driveLibrary } from '@/data/driveMedia';
+import { driveEnabled, driveLibrary } from '@/data/driveMedia';
+import { authorizeMedia } from '@/data/privateAccess';
 
 export async function GET(request: Request) {
   await connection();

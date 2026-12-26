@@ -14,7 +14,7 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) for the public landing page. Set a strong MEDIA_ACCESS_PASSWORD in .env.local to enter /room using the username memories. The room and media and Spotify APIs require this password. The privacy and terms pages are public.
 
 Little Memories includes TigerOS, TigerTube, Tigerfy, and a dynamic pixel-art bedroom.
 
