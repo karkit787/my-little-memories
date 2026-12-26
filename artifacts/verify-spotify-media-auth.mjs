@@ -21,8 +21,17 @@ async function callback(code, mediaCookie = '') {
     headers: { Cookie: [stateCookie, mediaCookie].filter(Boolean).join('; ') }, redirect: 'manual',
   });
 }
-const failed = await callback('fixture-rejected');
-assert.equal(failed.headers.get('location'), base+'/?spotify=failed');
+for (const [code, reason] of Object.entries({
+  'fixture-rejected': 'TOKEN_EXCHANGE_INVALID_GRANT',
+  'fixture-invalid-client': 'TOKEN_EXCHANGE_INVALID_CLIENT',
+  'fixture-network-error': 'TOKEN_EXCHANGE_NETWORK_ERROR',
+  'fixture-invalid-response': 'TOKEN_RESPONSE_INVALID',
+  'fixture-unknown-error': 'TOKEN_EXCHANGE_REJECTED',
+})) {
+  const failed = await callback(code);
+  assert.equal(failed.headers.get('location'), base+'/?spotify=failed&reason='+reason);
+}
+console.log('PASS allowlisted callback reason redirects without provider details');
 const connected = await callback('fixture-success');
 assert.equal(connected.headers.get('location'), base+'/?spotify=connected');
 const spotifyCookie = connected.headers.getSetCookie().find(cookie => cookie.startsWith('lm_spotify_session=')).split(';')[0];
@@ -34,13 +43,29 @@ try {
   assert.equal(await status(spotifyCookie), true);
   assert.equal(await mediaStatus(spotifyCookie), false);
   assert.equal((await call('albums', { headers: { Cookie: spotifyCookie } })).status, 401);
+  assert.equal((await call('configuration-diagnostics')).status, 401);
+  assert.equal((await call('configuration-diagnostics', { headers: { Cookie: spotifyCookie } })).status, 401);
+  assert.equal((await call('configuration-diagnostics', { headers: { Cookie: 'lm_media_session=forged' } })).status, 401);
   const login = await post('media-session', spotifyCookie, { password: 'fixture-only' });
   assert.equal(login.status, 200);
   const mediaCookie = login.headers.get('set-cookie').split(';')[0];
   assert.equal(await status(mediaCookie), false);
   assert.equal(await mediaStatus(mediaCookie), true);
+  const diagnostics = await call('configuration-diagnostics', { headers: { Cookie: mediaCookie } });
+  assert.equal(diagnostics.status, 200);
+  assert.match(diagnostics.headers.get('cache-control'), /private, no-store/);
+  const groups = await diagnostics.json();
+  assert.deepEqual(groups.map(group => group.name), ['Spotify', 'Google Drive', 'Private media']);
+  const variables = groups.flatMap(group => group.variables);
+  assert.equal(variables.length, 11);
+  for (const variable of variables) {
+    assert.deepEqual(Object.keys(variable).sort(), ['configured', 'name']);
+    assert.equal(variable.configured, true);
+  }
+  assert(!JSON.stringify(groups).includes('fixture'));
+  console.log('PASS configuration diagnostics restricted to private-media users and presence indicators only');
   const deniedExchange = await callback('fixture-rejected', mediaCookie);
-  assert.equal(deniedExchange.headers.get('location'), base+'/?spotify=failed');
+  assert.equal(deniedExchange.headers.get('location'), base+'/?spotify=failed&reason=TOKEN_EXCHANGE_INVALID_GRANT');
   assert.equal(await mediaStatus(mediaCookie), true);
   const both = spotifyCookie + '; ' + mediaCookie;
   assert.equal(await status(both), true);

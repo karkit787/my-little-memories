@@ -8,6 +8,7 @@ const crypto=require('node:crypto');
 const ts=require('typescript');
 require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,file);
 const spotify=require('../src/data/spotifySession.ts');
+const diagnostics=require('../src/data/spotifyDiagnostics.ts');
 (async()=>{
   const dir=await fsp.mkdtemp(path.join(os.tmpdir(),'little-memories-spotify-test-'));
   const originalFetch=global.fetch;
@@ -18,6 +19,17 @@ const spotify=require('../src/data/spotifySession.ts');
     const second={...first,accessToken:'fixture-access-two',refreshToken:'fixture-refresh-two',expiresAt:now+600000};
     let stage;
     const recordStage=operation=>{stage=operation;};
+    for(const value of ['__proto__','constructor','fixture-secret',null]) assert.equal(diagnostics.callbackReason(value),'UNKNOWN_CALLBACK_ERROR');
+    for(const [operation,reason] of Object.entries({
+      'token encryption':'TOKEN_ENCRYPTION_FAILED',
+      'session directory creation':'SESSION_DIRECTORY_CREATION_FAILED',
+      'session file write':'SESSION_FILE_WRITE_FAILED',
+      'session file rename':'SESSION_FILE_RENAME_FAILED',
+      'session cookie creation':'SESSION_COOKIE_FAILED',
+      'unexpected operation':'UNKNOWN_CALLBACK_ERROR',
+    })) assert.equal(diagnostics.classifyCallbackFailure(operation),reason);
+    assert.equal(diagnostics.classifyCallbackFailure('session directory creation',undefined,'EROFS'),'SESSION_DIRECTORY_READ_ONLY');
+    assert.equal(diagnostics.classifyCallbackFailure('token exchange rejected','fixture-secret'),'TOKEN_EXCHANGE_REJECTED');
     for(const error of ['invalid_client','invalid_grant','unexpected-secret-value']){
       global.fetch=async()=>Response.json({error,error_description:'fixture-secret-description'},{status:400});
       await assert.rejects(()=>spotify.exchangeCode(config,'fixture-code',recordStage),failure=>{

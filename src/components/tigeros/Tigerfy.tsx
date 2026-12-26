@@ -7,19 +7,21 @@ import { PRESETS, Preset } from '@/engine/atmosphere';
 import { useSpotify } from '../spotify/SpotifyProvider';
 import { SpotifyArtwork, SpotifyBrand, SpotifyPanel } from '../spotify/SpotifyPanel';
 import { spotifyLink } from '../spotify/spotifyClient';
+import { callbackReason } from '@/data/spotifyDiagnostics';
 
 const format=(seconds:number)=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
 export function Tigerfy({visible=true}:{visible?:boolean}){
   const spotify=useSpotify();
   const [callbackResult]=useState(()=>typeof window==='undefined'?'':new URLSearchParams(location.search).get('spotify')||'');
+  const [reason]=useState(()=>callbackReason(typeof window==='undefined'?null:new URLSearchParams(location.search).get('reason')));
   const [source,setSource]=useState<'local'|'spotify'>(()=>callbackResult||spotify.active?'spotify':'local');
   useEffect(()=>{
-    if(callbackResult){const url=new URL(location.href);url.searchParams.delete('spotify');history.replaceState(history.state,'',url);}
+    if(callbackResult){const url=new URL(location.href);url.searchParams.delete('spotify');url.searchParams.delete('reason');history.replaceState(history.state,'',url);}
   },[callbackResult]);
   const music=useMusic();const {track,tracks,playing,duration,position}=music;
   return <div className="tos-page tigerfy"><header className="tf-header"><PixelIcon name="music" size={45}/><div><h1>Tigerfy</h1><small>Your little music collection</small></div><TigerMascot pose="loaf" size={64}/></header>
     <div className="tf-source-tabs" role="tablist" aria-label="Music source"><button role="tab" aria-selected={source==='local'} className={source==='local'?'pressed':''} onClick={()=>setSource('local')}>Local Music</button><button role="tab" aria-selected={source==='spotify'} className={source==='spotify'?'pressed':''} onClick={()=>setSource('spotify')}>Spotify</button></div>
-    {source==='spotify'?<SpotifyPanel visible={visible} callbackResult={callbackResult}/>:<>
+    {source==='spotify'?<SpotifyPanel visible={visible} callbackResult={callbackResult} callbackFailureReason={reason}/>:<>
     <div className="tf-now"><div className="tf-art"><PixelIcon name="music" size={86}/></div><div className="tf-info"><small>NOW PLAYING · LOCAL FILES</small><h2>{track?.title||'Choose a song'}</h2><p>{track?.artist||'Your own music, at home'}</p><p>{track?.album||'Add audio files to begin'}</p></div></div>
     <div className="tf-seek"><span>{format(position)}</span><input aria-label="Playback position" type="range" min={0} max={duration||1} step={.1} value={Math.min(position,duration||0)} disabled={!track||!duration} onChange={e=>music.seek(Number(e.target.value))}/><span>{format(duration)}</span></div>
     <div className="tf-controls"><button disabled={!track} onClick={music.previous} aria-label="Previous track">|◀</button><button disabled={!track} onClick={music.toggle} aria-label={playing?'Pause':'Play'}>{playing?'Ⅱ':'▶'}</button><button disabled={!track} onClick={music.next} aria-label="Next track">▶|</button><button aria-pressed={music.shuffle} onClick={()=>music.setShuffle(!music.shuffle)}>Shuffle</button><button onClick={()=>music.setRepeat(music.repeat==='off'?'all':music.repeat==='all'?'one':'off')}>Repeat: {music.repeat}</button></div>

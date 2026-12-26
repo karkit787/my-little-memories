@@ -6,6 +6,9 @@ import { useSpotify } from './SpotifyProvider';
 import { spotifyLink,spotifyRequest,type SpotifyTrack,type SpotifyPlaylist } from './spotifyClient';
 import { TigerMascot } from '../tigeros/PixelArt';
 import { useMusic } from '../MusicProvider';
+import { useMediaAccess } from '../MediaAccessProvider';
+import { CALLBACK_EXPLANATIONS, callbackReason, type CallbackReason } from '@/data/spotifyDiagnostics';
+import { ConfigurationDiagnostics } from './ConfigurationDiagnostics';
 
 const format=(ms:number)=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
 /* Original Spotify-supplied black logo, unmodified. */
@@ -18,9 +21,11 @@ export function SpotifyArtwork({track,size=84}:{track:SpotifyTrack|null;size?:nu
 }
 type Page={items?:Array<SpotifyTrack|SpotifyPlaylist|{track?:SpotifyTrack;item?:SpotifyTrack}|null>;next?:string|null;tracks?:Page;total?:number};
 type Section='playlists'|'saved'|'recent'|'search'|'playlist';
-export function SpotifyPanel({visible=true,callbackResult}:{visible?:boolean;callbackResult?:string}){
+export function SpotifyPanel({visible=true,callbackResult,callbackFailureReason}:{visible?:boolean;callbackResult?:string;callbackFailureReason?:CallbackReason}){
   const spotify=useSpotify();
   const music=useMusic();
+  const {authenticated}=useMediaAccess();
+  const reason=callbackReason(callbackFailureReason);
   const [section,setSection]=useState<Section>('playlists');
   const [playlist,setPlaylist]=useState<SpotifyPlaylist|null>(null);
   const [query,setQuery]=useState('');
@@ -81,7 +86,11 @@ export function SpotifyPanel({visible=true,callbackResult}:{visible?:boolean;cal
   };
   return <div className="sp-panel">
     <div className="sp-heading"><SpotifyBrand/><span className="sp-status">{status===null?'Checking connection…':status.connected?'Connected':status.configured?'Disconnected':'Setup needed'}</span></div>
-    {callbackResult&&callbackResult!=='connected'&&<p role="alert" className="sp-notice">Spotify connection was {callbackResult==='denied'?'cancelled or denied':'unsuccessful'}. Try connecting again.</p>}
+    {callbackResult&&callbackResult!=='connected'&&<div role="alert" className="sp-notice">
+      <p>Spotify connection was {callbackResult==='denied'?'cancelled or denied':'unsuccessful'}. Try connecting again.</p>
+      {callbackResult==='failed'&&<><p>{CALLBACK_EXPLANATIONS[reason]}</p><p>Diagnostic code <code style={{overflowWrap:'anywhere'}}>{reason}</code></p></>}
+    </div>}
+    {authenticated&&<ConfigurationDiagnostics/>}
     {spotify.error&&<p className="sp-notice" role="alert">{spotify.error} <button onClick={spotify.retry}>Retry connection</button></p>}
     {!status?.connected ? <div className="sp-connect">
       <TigerMascot size={80}/><h2>Your Spotify collection</h2>

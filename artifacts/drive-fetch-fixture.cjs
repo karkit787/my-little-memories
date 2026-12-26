@@ -7,6 +7,11 @@ const bytes = require('fs').readFileSync('public/tigertube-sample.mp4');
 global.fetch = async (input, options) => {
   const u = new URL(typeof input === 'string' ? input : input.url || input.href);
   if(u.hostname === 'accounts.spotify.com' && process.env.SPOTIFY_CLIENT_ID === 'fixture') {
+    const code=options.body.get('code');
+    if(code==='fixture-invalid-client') return Response.json({error:'invalid_client',error_description:'fixture-secret'},{status:401});
+    if(code==='fixture-network-error') throw new Error('fixture-secret');
+    if(code==='fixture-invalid-response') return Response.json({access_token:'fixture-secret'});
+    if(code==='fixture-unknown-error') return Response.json({error:'fixture-secret'},{status:400});
     if(options.body.get('code') !== 'fixture-success') return Response.json({error:'invalid_grant'},{status:400});
     return Response.json({access_token:'fixture-spotify',refresh_token:'fixture-refresh',expires_in:3600,scope:'streaming'});
   }

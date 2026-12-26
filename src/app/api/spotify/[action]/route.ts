@@ -1,4 +1,5 @@
 import { connection, NextRequest, NextResponse } from 'next/server';
+import { classifyCallbackFailure, type CallbackReason } from '@/data/spotifyDiagnostics';
 import { accessToken, deleteTokens, exchangeCode, pruneExpiredTokens, randomId, readTokens, sameState, SCOPES, SESSION_COOKIE, SESSION_SECONDS, sessionMarker, SpotifyError, spotifyApi, spotifyConfig, STATE_COOKIE, validId, withSession, writeTokens } from '@/data/spotifySession';
 
 type Config=NonNullable<ReturnType<typeof spotifyConfig>>;
@@ -6,8 +7,11 @@ type Context={params:Promise<{action:string}>};
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'};
 const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers});
 const cookieOptions=(config:Config,maxAge:number)=>({httpOnly:true,secure:config.redirect.protocol==='https:',sameSite:'lax' as const,path:'/api/spotify',maxAge});
-function redirectHome(config:Config,result:string){
-  const response=NextResponse.redirect(new URL('/?spotify='+result,config.redirect),303);
+function redirectHome(config:Config,result:string,reason?:CallbackReason){
+  const url=new URL('/',config.redirect);
+  url.searchParams.set('spotify',result);
+  if(reason)url.searchParams.set('reason',reason);
+  const response=NextResponse.redirect(url,303);
   Object.entries(headers).forEach(([k,v])=>response.headers.set(k,v));
   return response;
 }
@@ -75,14 +79,17 @@ export async function GET(request:NextRequest,{params}:Context){
         // Keep OAuth codes, tokens, cookies and filesystem paths out of logs.
         const knownCodes=['EACCES','EPERM','EROFS','ENOENT','ENOTDIR','EISDIR','EEXIST','ENOSPC','EDQUOT','EIO','EMFILE','ENFILE','EXDEV','EINVAL','ERR_CRYPTO_INVALID_KEYLEN','ERR_CRYPTO_INVALID_IV','ERR_OSSL_EVP_UNSUPPORTED','ECONNRESET','ECONNREFUSED','ETIMEDOUT','ENOTFOUND','EAI_AGAIN','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_SOCKET','CERT_HAS_EXPIRED','UNABLE_TO_VERIFY_LEAF_SIGNATURE'];
         const safeCode=(value:unknown)=>value instanceof Error && 'code' in value && typeof value.code==='string' && knownCodes.includes(value.code)?value.code:undefined;
+        const errorCode=safeCode(error)||safeCode(error instanceof Error?error.cause:undefined);
+        const reason=classifyCallbackFailure(stage,error instanceof SpotifyError?error.upstream?.error:undefined,errorCode);
         console.error('Spotify callback failed',{
           stage,
+          reason,
           status:error instanceof SpotifyError?error.status:undefined,
           upstream:error instanceof SpotifyError?error.upstream:undefined,
-          code:safeCode(error)||safeCode(error instanceof Error?error.cause:undefined),
+          code:errorCode,
           timeout:error instanceof Error && (error.name==='TimeoutError'||error.name==='AbortError'),
         });
-        response=redirectHome(config,'failed');
+        response=redirectHome(config,'failed',reason);
       }
     }
     response.cookies.set(STATE_COOKIE,'',cookieOptions(config,0));
