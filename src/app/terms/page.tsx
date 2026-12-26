@@ -1,4 +1,4 @@
-﻿import type { Metadata } from 'next';
+import type { Metadata } from 'next';
 import { LegalPage } from '@/components/LegalPage';
 
 export const metadata: Metadata = { title: 'Terms of Service | Little Memories' };
@@ -8,7 +8,7 @@ export default function TermsPage() {
     <h2>Personal use</h2>
     <p>Little Memories is a private, non-commercial multimedia website for two authorised users. Use the service for personal enjoyment and preserving memories.</p>
     <h2>Authorised access</h2>
-    <p>Only authorised users may enter the private room or access its media. Keep access credentials confidential. Do not redistribute private content without the owner's permission.</p>
+    <p>The interactive bedroom is publicly accessible. Only authorised users may access its private media and library information. Keep access credentials confidential. Do not redistribute private content without the owner's permission.</p>
     <h2>Media ownership</h2>
     <p>Photographs and videos remain the property of their respective owners. Making media available in the library does not transfer ownership. Users must have permission to share, display or play the material they make available.</p>
     <h2>Third-party services</h2>

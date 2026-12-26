@@ -135,9 +135,6 @@
   padding: clamp(24px, 5vw, 52px);
   overflow-wrap: anywhere;
 }
-.public-home { display: grid; place-items: center; }
-.public-home .public-paper { max-width: 560px; text-align: center; }
-.public-emblem { color: #a75d57; font: 42px var(--font-pixel); }
 .public-brand { margin: 22px 0 10px; color: #7b523b; font: 14px var(--font-pixel); }
 .public-paper h1 { font: bold clamp(25px, 5vw, 36px)/1.3 var(--font-pixel); margin-bottom: 24px; }
 .public-paper h2 { font: bold 18px/1.5 var(--font-pixel); margin-top: 28px; }
@@ -158,3 +155,20 @@
 .public-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; border-top: 1px solid #d4beaa; padding-top: 20px; margin-top: 24px; font: 12px var(--font-pixel); }
 .public-paper a:focus-visible { outline: 3px solid #7a9478; outline-offset: 4px; }
 .legal-copy code { font-size: .9em; overflow-wrap: anywhere; }
+.room-about { position: absolute; z-index: 22; top: calc(max(6px, env(safe-area-inset-top)) + 48px); left: max(10px, env(safe-area-inset-left)); font: 12px var(--font-pixel); color: #f7efe2; }
+.room-about summary { cursor: pointer; width: fit-content; background: #261a16d9; padding: 6px 9px; }
+.room-about section { width: min(350px, calc(100vw - 24px)); padding: 16px; background: #f7efe2; color: #261a16; border: 2px solid #5a3a29; box-shadow: 3px 3px #5a3a29; }
+.room-about h2 { font-weight: bold; font-size: 16px; }
+.room-about p { font: 14px/1.6 var(--font-serif), Georgia, serif; margin: 8px 0 14px; }
+.room-about nav { display: flex; flex-wrap: wrap; gap: 14px; }
+.room-about a { text-decoration: underline; }
+.room-about button { margin-top: 14px; text-decoration: underline; cursor: pointer; }
+.memory-lock-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: #261a16b8; }
+.memory-lock { width: min(100%, 360px); padding: 24px; color: #261a16; font: 14px/1.6 var(--font-serif), Georgia, serif; }
+.memory-lock h2 { font-size: 20px; font-weight: bold; }
+.memory-lock p { margin: 10px 0; }
+.memory-lock label { display: block; margin-top: 12px; }
+.memory-lock input { display: block; width: 100%; padding: 10px; border: 2px solid #7b523b; background: #fffdf8; }
+.memory-lock-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.memory-lock-actions button { cursor: pointer; border: 2px solid #5a3a29; padding: 8px 10px; background: #eadbc8; font: 12px var(--font-pixel); }
+.memory-lock-actions button[type=submit] { background: #f2c97d; }

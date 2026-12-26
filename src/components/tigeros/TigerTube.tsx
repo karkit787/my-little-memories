@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MemoryVideo, loadVideoLibrary } from '@/data/videoLibrary';
 import { TigerMascot } from './PixelArt';
+import { useMediaAccess } from '../MediaAccessProvider';
 
 type LibraryState = { favorites: string[]; progress: Record<string, number>; history: string[]; playlists: Record<string, string[]> };
 const EMPTY: LibraryState = { favorites: [], progress: {}, history: [], playlists: {} };
@@ -15,6 +16,12 @@ function duration(seconds: number) {
 }
 
 export function TigerTube({ visible = true }: { visible?: boolean }) {
+  const { authenticated, checking, unlock } = useMediaAccess();
+  if (!authenticated) return <div className="tos-empty"><TigerMascot size={74}/><p>{checking ? 'Checking your memories…' : 'Your video library is private.'}</p>{!checking && <button onClick={() => void unlock()}>Unlock memories</button>}</div>;
+  return <PrivateTigerTube visible={visible}/>;
+}
+
+function PrivateTigerTube({ visible }: { visible: boolean }) {
   const [videos, setVideos] = useState<MemoryVideo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -81,7 +88,7 @@ export function TigerTube({ visible = true }: { visible?: boolean }) {
       <button onClick={() => {setError('');setLoading(true);setRevision(v=>v+1);}}>Refresh library</button>
       <div className="tt-sidebar-cat"><TigerMascot pose="loaf" size={66}/></div>
     </aside><main className="tt-content">
-      {loading ? <div className="tos-empty"><TigerMascot pose="walk" size={90}/><p>Tiger is fetching your memories…</p></div> : error ? <div className="tos-empty"><p>{error}</p><a href="/api/media" target="_blank" rel="noopener noreferrer">Library access ↗</a><button onClick={() => {setError('');setLoading(true);setRevision(v=>v+1);}}>Try again</button></div> : current ? <div className={theatre ? 'tt-watch theatre' : 'tt-watch'}>
+      {loading ? <div className="tos-empty"><TigerMascot pose="walk" size={90}/><p>Tiger is fetching your memories…</p></div> : error ? <div className="tos-empty"><p>{error}</p><button onClick={() => {setError('');setLoading(true);setRevision(v=>v+1);}}>Try again</button></div> : current ? <div className={theatre ? 'tt-watch theatre' : 'tt-watch'}>
         <button onClick={() => setSelected(null)}>← Browse videos</button>
         <video key={current.id} ref={player} src={current.src} controls playsInline preload="metadata" onLoadedMetadata={e => {e.currentTarget.currentTime = Math.min(library.progress[current.id] || 0, Math.max(0,e.currentTarget.duration-0.1)); e.currentTarget.playbackRate=speed;}} onTimeUpdate={e => {const time=e.currentTarget.currentTime; if (Math.abs(time-(readState().progress[current.id] || 0)) >= 1) update(s=>({...s,progress:{...s.progress,[current.id]:time}}));}} onPause={e=>{const time=e.currentTarget.currentTime;update(s=>({...s,progress:{...s.progress,[current.id]:time}}));}} onEnded={()=>update(s=>({...s,progress:{...s.progress,[current.id]:0}}))} onError={()=>setPlayerError(true)}/>
         {playerError && <p role="alert">Tiger couldn&apos;t play this file. Its codec may be unsupported.</p>}

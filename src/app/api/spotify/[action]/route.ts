@@ -7,7 +7,7 @@ const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referre
 const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers});
 const cookieOptions=(config:Config,maxAge:number)=>({httpOnly:true,secure:config.redirect.protocol==='https:',sameSite:'lax' as const,path:'/api/spotify',maxAge});
 function redirectHome(config:Config,result:string){
-  const response=NextResponse.redirect(new URL('/room?spotify='+result,config.redirect),303);
+  const response=NextResponse.redirect(new URL('/?spotify='+result,config.redirect),303);
   Object.entries(headers).forEach(([k,v])=>response.headers.set(k,v));
   return response;
 }

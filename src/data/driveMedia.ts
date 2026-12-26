@@ -79,7 +79,7 @@ export async function serveDriveVideo(request: Request,id:string) {
       if(bytes.byteLength>2_000_000)return new Response(null,{status:413});
       thumb={bytes,type,expires:Date.now()+300000};if(thumbs.size>=100)thumbs.clear();thumbs.set(id,thumb);
     }
-    return new Response(thumb.bytes,{headers:{'Content-Type':thumb.type,'Cache-Control':'private, max-age=300','X-Content-Type-Options':'nosniff'}});
+    return new Response(thumb.bytes,{headers:{'Content-Type':thumb.type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
   }
   const range=request.headers.get('range');
   if(range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range))return new Response(null,{status:416});

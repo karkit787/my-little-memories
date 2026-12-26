@@ -14,7 +14,7 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) for the public landing page. Set a strong MEDIA_ACCESS_PASSWORD in .env.local to enter /room using the username memories. The room and media and Spotify APIs require this password. The privacy and terms pages are public.
+Open [http://localhost:3000](http://localhost:3000) to explore the bedroom. Set a strong MEDIA_ACCESS_PASSWORD in .env.local to unlock private albums and videos. A signed HttpOnly session cookie remembers media access for up to 30 days. Spotify uses its own authorisation. The About panel, privacy policy and terms are public.
 
 Little Memories includes TigerOS, TigerTube, Tigerfy, and a dynamic pixel-art bedroom.
 
@@ -24,7 +24,7 @@ Little Memories includes TigerOS, TigerTube, Tigerfy, and a dynamic pixel-art be
 - Tigerfy includes an independently authenticated Spotify source using the official Web Playback SDK and supported Web API operations. Spotify is optional and requires developer credentials, Premium and eligible accounts. See [the Spotify Developer Policy](https://developer.spotify.com/policy) and [TigerOS setup](TIGEROS.md).
 - Copy `.env.example` to `.env.local` if configuring the optional private Google Drive video provider. Do not put secrets in public environment variables.
 
-For self-hosting, run `npm run build` then `npm run start` in a Node.js environment or existing Docker host. Use HTTPS and a private deployment. Separate authenticated website identities are still required before sharing private account data between users.
+For self-hosting, run `npm run build` then `npm run start` in a Node.js environment or existing Docker host. Use HTTPS and set a strong shared media password. The bedroom and legal pages are public, while private media endpoints require a valid session. Spotify sessions remain independently authorised per browser.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
