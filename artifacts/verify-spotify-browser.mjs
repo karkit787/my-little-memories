@@ -80,9 +80,9 @@ await send('Page.navigate',{url:'http://localhost:3100/?spotify=connected'});awa
 assert(await evaluate("document.querySelector('.sp-account').textContent.includes('Verification account')"),'OAuth-return navigation and fixture account UI');
 assert(await evaluate("document.querySelector('.sp-results').textContent.includes('Verification playlist')"),'Playlist browser');
 await shot('simulated-connected');
-await click("[...document.querySelectorAll('.sp-device button')].find(b=>b.textContent==='Enable browser playback')");
-await sleep(400);
-assert(await evaluate("document.querySelector('.sp-device').textContent.includes('Browser player ready')"),'Simulated SDK ready event');
+assert(await evaluate("document.querySelector('.sp-device').textContent.includes('Browser player ready')"),'Browser SDK readies automatically');
+assert(await evaluate("document.querySelector('[aria-label=\"Spotify playback device\"]').value==='fixture-browser'"),'Browser selected by default');
+assert(await evaluate("window.fixtureStats.instances===1&&!window.fixtureStats.commands.includes('play')&&!window.fixtureStats.commands.includes('transfer')"),'Automatic device setup waits for explicit playback');
 await click("document.querySelector('.sp-results .sp-row-title')");
 await sleep(300);
 assert(await evaluate("document.querySelector('.sp-results').textContent.includes('Fixture track')"),'Current playlist items endpoint');

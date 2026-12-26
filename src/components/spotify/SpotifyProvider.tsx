@@ -59,22 +59,6 @@ export function SpotifyProvider({children}:{children:ReactNode}){
       if(err.status===401||err.status===409){resetPlayer();setStatus(prev=>prev?{...prev,connected:false}:prev);setProfile(null);}
     }
   }
-  async function retry(){
-    setError('');setLoading(true);
-    try{
-      const result=await spotifyRequest<Status>('status');setStatus(result);
-      if(result.connected){
-        const account=await spotifyRequest<SpotifyProfile>('profile');setProfile(account);
-        try{const saved=localStorage.getItem('lm-spotify-volume-'+account.id);if(saved!==null&&Number.isFinite(Number(saved)))updateVolume(Math.max(0,Math.min(100,Number(saved))));}catch{}
-      }else{setProfile(null);resetPlayer();}
-    }catch(err){report(err);}finally{setLoading(false);}
-  }
-  useEffect(()=>{
-    const frame=requestAnimationFrame(()=>void retry());
-    return()=>{cancelAnimationFrame(frame);disposeSDK();};
-    // A page session owns exactly one SDK player, independent of windows.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[]);
   async function connect(){
     setLoading(true);setError('');
     try{
@@ -116,20 +100,25 @@ export function SpotifyProvider({children}:{children:ReactNode}){
       if(ready){await player.current.activateElement().catch(report);return;}
       player.current.disconnect();player.current=null;
     }
+    await initializeBrowserPlayback(volume);
+  }
+  async function initializeBrowserPlayback(initialVolume:number){
+    if(enabling.current||player.current)return;
     enabling.current=true;setLoading(true);setError('');
     const attempt=++generation.current;
     try{
       const sdk=await loadSpotifySDK();
       if(attempt!==generation.current)return;
-      const instance=new sdk.Player({name:'Little Memories — Tigerfy',volume:volume/100,getOAuthToken:callback=>{
+      const instance=new sdk.Player({name:'Little Memories — Tigerfy',volume:initialVolume/100,getOAuthToken:callback=>{
         void spotifyRequest<{accessToken:string}>('token',{}).then(data=>{if(attempt===generation.current)callback(data.accessToken);}).catch(report);
       }});
       player.current=instance;
       instance.addListener('ready',(({device_id}:{device_id:string})=>{
         if(attempt!==generation.current)return;
         if(readyTimer.current)clearTimeout(readyTimer.current);
+        const preferBrowser=!selected.current||selected.current===browser.current;
         browser.current=device_id;setBrowserId(device_id);setReady(true);setLoading(false);enabling.current=false;
-        if(!selected.current){selected.current=device_id;setDeviceId(device_id);}
+        if(preferBrowser){selected.current=device_id;setDeviceId(device_id);}
         void refreshDevices();
       }) as (data:never)=>void);
       instance.addListener('not_ready',(()=>{setReady(false);setError('Browser playback device is offline. Enable it again to reconnect.');}) as (data:never)=>void);
@@ -146,6 +135,25 @@ export function SpotifyProvider({children}:{children:ReactNode}){
       if(!await instance.connect())throw Error('The Spotify browser player could not connect.');
     }catch(err){if(attempt===generation.current){player.current?.disconnect();player.current=null;setLoading(false);enabling.current=false;report(err);}}
   }
+  async function retry(){
+    setError('');setLoading(true);
+    try{
+      const result=await spotifyRequest<Status>('status');setStatus(result);
+      if(result.connected){
+        const account=await spotifyRequest<SpotifyProfile>('profile');setProfile(account);
+        let initialVolume=volume;
+        try{const saved=localStorage.getItem('lm-spotify-volume-'+account.id);if(saved!==null&&Number.isFinite(Number(saved)))initialVolume=Math.max(0,Math.min(100,Number(saved)));}catch{}
+        updateVolume(initialVolume);
+        if(!player.current&&!enabling.current)await initializeBrowserPlayback(initialVolume);
+      }else{setProfile(null);resetPlayer();}
+    }catch(err){report(err);}finally{if(!enabling.current)setLoading(false);}
+  }
+  useEffect(()=>{
+    const frame=requestAnimationFrame(()=>void retry());
+    return()=>{cancelAnimationFrame(frame);disposeSDK();};
+    // A page session owns exactly one SDK player, independent of windows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
   async function refreshPlayback(){
     if(!selected.current||refreshRunning.current||Date.now()<backoffUntil.current)return;
     refreshRunning.current=true;
