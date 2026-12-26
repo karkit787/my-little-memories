@@ -1,13 +1,10 @@
 import { connection } from 'next/server';
-import { authorizeMedia } from '@/data/privateAccess';
 import { driveEnabled, driveError } from '@/data/driveMedia';
 import { serveDrivePhoto } from '@/data/driveAlbums';
 import { MOCK_ALBUMS } from '@/data/mockAlbums';
 
 export async function GET(request: Request, { params }: { params: Promise<{ albumId: string; photoId: string }> }) {
   await connection();
-  const denied = authorizeMedia(request);
-  if (denied) return denied;
   const { albumId, photoId } = await params;
   if (driveEnabled()) {
     try { return await serveDrivePhoto(request, albumId, photoId); }

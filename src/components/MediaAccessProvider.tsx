@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useEffect, useRef, useState, useCallback, type ReactNode, type FormEvent } from 'react';
 import type { Album } from '@/data/mockAlbums';
-import { SHELF_ALBUMS } from '@/data/shelfAlbums';
 
 type Access = {
   albums: Album[];
@@ -10,20 +9,20 @@ type Access = {
   checking: boolean;
   libraryError: string;
   refresh: () => Promise<Album[] | null>;
-  unlock: () => Promise<Album[] | null>;
+  unlock: () => Promise<boolean>;
   lock: () => Promise<void>;
 };
 const Context = createContext<Access | null>(null);
 
 export function MediaAccessProvider({ children }: { children: ReactNode }) {
-  const [privateAlbums, setPrivateAlbums] = useState<Album[]>([]);
+  const [albums, setAlbums] = useState<Album[]>([]);
   const [authenticated, setAuthenticated] = useState(false);
   const [checking, setChecking] = useState(true);
   const [libraryError, setLibraryError] = useState('');
   const [prompt, setPrompt] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const pending = useRef<((albums: Album[] | null) => void)[]>([]);
+  const pending = useRef<((authenticated: boolean) => void)[]>([]);
   const current = useRef<Promise<Album[] | null> | null>(null);
   const lastRead = useRef(0);
 
@@ -32,27 +31,14 @@ export function MediaAccessProvider({ children }: { children: ReactNode }) {
     setChecking(true);
     const request = (async () => {
       try {
-        const session = await fetch('/api/media-session', { cache: 'no-store' });
-        if (!session.ok || !(await session.json()).authenticated) {
-          setAuthenticated(false);
-          setPrivateAlbums([]);
-          setLibraryError('');
-          return null;
-        }
-        setAuthenticated(true);
         const response = await fetch('/api/albums' + (force ? '?refresh=1' : ''), { cache: 'no-store' });
-        if (response.status === 401) {
-          setAuthenticated(false);
-          setPrivateAlbums([]);
-          return null;
-        }
         if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || 'The albums are temporarily unavailable.');
         const albums: Album[] = await response.json();
-        setPrivateAlbums(albums);
+        setAlbums(albums);
         setLibraryError('');
         return albums;
       } catch (err) {
-        setPrivateAlbums([]);
+        setAlbums([]);
         setLibraryError(err instanceof Error ? err.message : 'The albums are temporarily unavailable.');
         return [];
       } finally {
@@ -67,6 +53,7 @@ export function MediaAccessProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void read();
+    void checkSession().catch(() => setAuthenticated(false));
     const revalidate = () => {
       if (!document.hidden && Date.now() - lastRead.current >= 300000) void read();
     };
@@ -80,17 +67,23 @@ export function MediaAccessProvider({ children }: { children: ReactNode }) {
     };
   }, [read]);
 
-  function finish(albums: Album[] | null) {
+  async function checkSession() {
+    const session = await fetch('/api/media-session', { cache: 'no-store' });
+    const valid = session.ok && Boolean((await session.json()).authenticated);
+    setAuthenticated(valid);
+    return valid;
+  }
+
+  function finish(valid: boolean) {
     setPrompt(false);
-    pending.current.splice(0).forEach(resolve => resolve(albums));
+    pending.current.splice(0).forEach(resolve => resolve(valid));
   }
 
   async function unlock() {
-    const albums = await read();
-    if (albums) return albums;
+    if (await checkSession().catch(() => false)) return true;
     setError('');
     setPrompt(true);
-    return new Promise<Album[] | null>(resolve => pending.current.push(resolve));
+    return new Promise<boolean>(resolve => pending.current.push(resolve));
   }
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
@@ -100,12 +93,12 @@ export function MediaAccessProvider({ children }: { children: ReactNode }) {
     setError('');
     try {
       const response = await fetch('/api/media-session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
-      if (!response.ok) throw new Error((await response.json()).error || 'Unable to unlock memories.');
-      const albums = await read(true);
-      if (!albums) throw new Error('Your browser could not save the session.');
-      finish(albums);
+      if (!response.ok) throw new Error((await response.json()).error || 'Unable to unlock diagnostics.');
+      const valid = await checkSession();
+      if (!valid) throw new Error('Your browser could not save the session.');
+      finish(valid);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to unlock memories.');
+      setError(err instanceof Error ? err.message : 'Unable to unlock diagnostics.');
     } finally { setBusy(false); }
   }
 
@@ -114,19 +107,19 @@ export function MediaAccessProvider({ children }: { children: ReactNode }) {
     if (response.ok) window.location.reload();
   }
 
-  return <Context.Provider value={{ albums: authenticated ? privateAlbums : SHELF_ALBUMS, authenticated, checking, libraryError, refresh: () => read(true), unlock, lock }}>
+  return <Context.Provider value={{ albums, authenticated, checking, libraryError, refresh: () => read(true), unlock, lock }}>
     {children}
-    {prompt && <div className="memory-lock-backdrop" onKeyDown={event => { if (event.key === 'Escape' && !busy) finish(null); }}>
+    {prompt && <div className="memory-lock-backdrop" onKeyDown={event => { if (event.key === 'Escape' && !busy) finish(false); }}>
       <section className="memory-lock scrapbook-paper pixel-box" role="dialog" aria-modal="true" aria-labelledby="memory-lock-title">
-        <h2 id="memory-lock-title" className="font-pixel">Private memories</h2>
-        <p>Enter the shared password to open our albums and videos.</p>
+        <h2 id="memory-lock-title" className="font-pixel">Configuration diagnostics</h2>
+        <p>Enter the shared password to access configuration diagnostics.</p>
         <form onSubmit={signIn}>
           <label htmlFor="memory-password">Password</label>
           <input id="memory-password" name="password" type="password" autoComplete="current-password" autoFocus required disabled={busy}/>
           {error && <p role="alert">{error}</p>}
           <div className="memory-lock-actions">
-            <button type="button" onClick={() => finish(null)} disabled={busy}>Back</button>
-            <button type="submit" disabled={busy}>{busy ? 'Unlocking…' : 'Unlock memories'}</button>
+            <button type="button" onClick={() => finish(false)} disabled={busy}>Back</button>
+            <button type="submit" disabled={busy}>{busy ? 'Unlocking…' : 'Unlock diagnostics'}</button>
           </div>
         </form>
       </section>

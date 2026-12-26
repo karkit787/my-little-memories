@@ -24,7 +24,7 @@ type Section='playlists'|'saved'|'recent'|'search'|'playlist';
 export function SpotifyPanel({visible=true,callbackResult,callbackFailureReason}:{visible?:boolean;callbackResult?:string;callbackFailureReason?:CallbackReason}){
   const spotify=useSpotify();
   const music=useMusic();
-  const {authenticated}=useMediaAccess();
+  const {authenticated,unlock}=useMediaAccess();
   const reason=callbackReason(callbackFailureReason);
   const [section,setSection]=useState<Section>('playlists');
   const [playlist,setPlaylist]=useState<SpotifyPlaylist|null>(null);
@@ -90,7 +90,7 @@ export function SpotifyPanel({visible=true,callbackResult,callbackFailureReason}
       <p>Spotify connection was {callbackResult==='denied'?'cancelled or denied':'unsuccessful'}. Try connecting again.</p>
       {(callbackResult==='failed'||reason!=='UNKNOWN_CALLBACK_ERROR')&&<><p>{CALLBACK_EXPLANATIONS[reason]}</p><p>Diagnostic code <code style={{overflowWrap:'anywhere'}}>{reason}</code></p></>}
     </div>}
-    {authenticated&&<ConfigurationDiagnostics/>}
+    {authenticated ? <ConfigurationDiagnostics/> : <button onClick={()=>void unlock()}>Unlock configuration diagnostics</button>}
     {status?.reason&&!status.connected&&<p role="status" className="sp-notice">{CALLBACK_EXPLANATIONS[callbackReason(status.reason)]} <code style={{overflowWrap:'anywhere'}}>{callbackReason(status.reason)}</code></p>}
     {spotify.error&&<p className="sp-notice" role="alert">{spotify.error} <button onClick={spotify.retry}>Retry connection</button></p>}
     {!status?.connected ? <div className="sp-connect">

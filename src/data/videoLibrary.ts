@@ -19,7 +19,6 @@ export const MOCK_VIDEOS: MemoryVideo[] = [
 
 export async function loadVideoLibrary(signal?: AbortSignal, refresh = false): Promise<MemoryVideo[]> {
   const response = await fetch('/api/media'+(refresh?'?refresh=1':''), { signal, cache: 'no-store' });
-  if (response.status === 401) throw new Error('Sign in to your private library via the library access link, then retry.');
   if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || 'The video library could not be loaded.');
   return response.json();
 }

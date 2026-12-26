@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MemoryVideo, loadVideoLibrary } from '@/data/videoLibrary';
 import { TigerMascot } from './PixelArt';
-import { useMediaAccess } from '../MediaAccessProvider';
 
 type LibraryState = { favorites: string[]; progress: Record<string, number>; history: string[]; playlists: Record<string, string[]> };
 const EMPTY: LibraryState = { favorites: [], progress: {}, history: [], playlists: {} };
@@ -16,12 +15,6 @@ function duration(seconds: number) {
 }
 
 export function TigerTube({ visible = true }: { visible?: boolean }) {
-  const { authenticated, checking, unlock } = useMediaAccess();
-  if (!authenticated) return <div className="tos-empty"><TigerMascot size={74}/><p>{checking ? 'Checking your memories…' : 'Your video library is private.'}</p>{!checking && <button onClick={() => void unlock()}>Unlock memories</button>}</div>;
-  return <PrivateTigerTube visible={visible}/>;
-}
-
-function PrivateTigerTube({ visible }: { visible: boolean }) {
   const [videos, setVideos] = useState<MemoryVideo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

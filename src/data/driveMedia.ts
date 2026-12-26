@@ -1,4 +1,3 @@
-import { authorizeMedia } from './privateAccess';
 import type { MemoryVideo } from './videoLibrary';
 
 const API = 'https://www.googleapis.com/drive/v3/files';
@@ -113,8 +112,6 @@ export async function serveDriveFile(request: Request, file: DriveFile) {
 }
 
 export async function serveDriveVideo(request: Request, id: string) {
-  const denied = authorizeMedia(request);
-  if (denied) return denied;
   const entry = (await driveLibrary()).find(item => item.file.id === id);
   if (!entry) return new Response('Video not found', { status: 404, headers: privateHeaders });
   return serveDriveFile(request, entry.file);

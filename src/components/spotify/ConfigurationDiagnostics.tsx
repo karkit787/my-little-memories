@@ -15,10 +15,10 @@ export function ConfigurationDiagnostics() {
     setBusy(true);
     try {
       const response = await fetch('/api/configuration-diagnostics', { cache: 'no-store' });
-      if (!response.ok) throw new Error('Configuration diagnostics are unavailable. Unlock private memories and try again.');
+      if (!response.ok) throw new Error('Configuration diagnostics are unavailable. Unlock configuration diagnostics and try again.');
       setGroups(await response.json());
     } catch {
-      setError('Configuration diagnostics are unavailable. Unlock private memories and try again.');
+      setError('Configuration diagnostics are unavailable. Unlock configuration diagnostics and try again.');
     } finally {
       setBusy(false);
     }
