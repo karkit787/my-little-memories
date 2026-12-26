@@ -1,3 +1,5 @@
+import { CALLBACK_EXPLANATIONS, callbackReason } from '@/data/spotifyDiagnostics';
+
 export type SpotifyImage={url:string};
 export type SpotifyTrack={id?:string;uri:string;name:string;artists:{name:string}[];album:{name:string;images?:SpotifyImage[]};duration_ms?:number;explicit?:boolean;is_playable?:boolean;is_local?:boolean;external_urls?:{spotify:string}};
 export type SpotifyProfile={id:string;display_name?:string;images?:SpotifyImage[];external_urls?:{spotify:string}};
@@ -36,7 +38,10 @@ export async function spotifyRequest<T>(action:string,body?:Record<string,unknow
   if(body!==undefined)headers['Content-Type']='application/json';
   const response=await fetch('/api/spotify/'+action,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body),signal,cache:'no-store'});
   const data=await response.json().catch(()=>null);
-  if(!response.ok)throw new SpotifyClientError(response.status,data?.error||'Spotify request failed.',Number(response.headers.get('Retry-After'))||30);
+  if(!response.ok){
+    const reason=data?.reason?callbackReason(data.reason):undefined;
+    throw new SpotifyClientError(response.status,reason?`${CALLBACK_EXPLANATIONS[reason]} (${reason})`:data?.error||'Spotify request failed.',Number(response.headers.get('Retry-After'))||30);
+  }
   if(action==='status')connectionMarker=typeof data?.session==='string'?data.session:'';
   if(action==='disconnect')connectionMarker='';
   return data as T;

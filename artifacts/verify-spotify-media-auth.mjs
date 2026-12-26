@@ -1,7 +1,4 @@
 import assert from 'node:assert/strict';
-import { rm } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
-import { join } from 'node:path';
 
 // Run against the production build with fixture credentials and both providers enabled.
 const base = 'http://127.0.0.1:3101';
@@ -35,8 +32,6 @@ console.log('PASS allowlisted callback reason redirects without provider details
 const connected = await callback('fixture-success');
 assert.equal(connected.headers.get('location'), base+'/?spotify=connected');
 const spotifyCookie = connected.headers.getSetCookie().find(cookie => cookie.startsWith('lm_spotify_session=')).split(';')[0];
-const id = spotifyCookie.split('=')[1];
-const file = join('artifacts/spotify-route-fixture', createHash('sha256').update(id).digest('hex') + '.enc');
 const marker = (await (await call('spotify/status', { headers: { Cookie: spotifyCookie } })).json()).session;
 
 try {
@@ -57,7 +52,7 @@ try {
   const groups = await diagnostics.json();
   assert.deepEqual(groups.map(group => group.name), ['Spotify', 'Google Drive', 'Private media']);
   const variables = groups.flatMap(group => group.variables);
-  assert.equal(variables.length, 11);
+  assert.equal(variables.length, 12);
   for (const variable of variables) {
     assert.deepEqual(Object.keys(variable).sort(), ['configured', 'name']);
     assert.equal(variable.configured, true);
@@ -82,5 +77,5 @@ try {
   assert.equal(await status(spotifyCookie), false);
   console.log('PASS independent Spotify and private media sessions, Drive libraries, and logout');
 } finally {
-  await rm(file, { force: true });
+  await post('spotify/disconnect', spotifyCookie, {}, marker);
 }

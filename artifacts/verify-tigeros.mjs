@@ -27,6 +27,13 @@ await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
 await send('Page.navigate',{url:'http://localhost:3100/'});
 await sleep(2000);
+// Private media routes require a session even when serving the demo library.
+if(process.env.TIGEROS_TEST_MEDIA_PASSWORD){
+  const password=JSON.stringify(process.env.TIGEROS_TEST_MEDIA_PASSWORD);
+  assert(await evaluate(`fetch('/api/media-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:${password}})}).then(response=>response.ok)`),'Fixture media session');
+  await send('Page.navigate',{url:'http://localhost:3100/'});
+  await sleep(1200);
+}
 await evaluate("localStorage.removeItem('little-memories-tigertube-v1')");
 const rect=await evaluate("(()=>{const r=document.querySelector('canvas[aria-label]').getBoundingClientRect();return {x:r.left+r.width*274/400,y:r.top+r.height*87/225}})()");
 await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:rect.x,y:rect.y});

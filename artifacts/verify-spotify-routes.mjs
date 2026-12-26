@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
-import { createCipheriv,createHash,randomBytes } from 'node:crypto';
-import { mkdir,writeFile,rm } from 'node:fs/promises';
-import { resolve } from 'node:path';
 // Start the configured fixture server on 3101 with non-real credentials.
-// This test never follows the Spotify authorization redirect or exchanges a code.
+// The fixture simulates token exchange without contacting Spotify.
 const base='http://127.0.0.1:3101';
 const status=await (await fetch(base+'/api/spotify/status')).json();
 assert.equal(status.configured,true);assert.equal(status.connected,false);
@@ -21,7 +18,7 @@ const state=url.searchParams.get('state');
 assert(cookie.includes(state));
 console.log('PASS configured OAuth URL, same-origin gate and HttpOnly state cookie');
 const invalid=await fetch(base+'/api/spotify/callback?code=fixture&state=invalid',{headers:{Cookie:cookie.split(';')[0]},redirect:'manual'});
-assert.equal(invalid.status,303);assert(invalid.headers.get('location').endsWith('?spotify=denied'));
+assert.equal(invalid.status,303);assert(invalid.headers.get('location').endsWith('?spotify=denied&reason=OAUTH_STATE_INVALID'));
 assert(invalid.headers.get('set-cookie').includes('Max-Age=0'));
 console.log('PASS invalid OAuth state refused before token exchange');
 for(const endpoint of ['profile','playlists','saved','recent','playback','devices']){
@@ -37,18 +34,15 @@ const disconnected=await fetch(base+'/api/spotify/disconnect',{method:'POST',hea
 assert.equal(disconnected.status,200);
 assert(disconnected.headers.get('set-cookie').includes('Max-Age=0'));
 console.log('PASS disconnect clears session cookie');
-const directory=resolve('artifacts/spotify-route-fixture');
-await mkdir(directory,{recursive:true});
 const stored=[];
 async function provision(label){
-  const id=randomBytes(32).toString('base64url'),iv=randomBytes(12);
-  const cipher=createCipheriv('aes-256-gcm',Buffer.from('11'.repeat(32),'hex'),iv);
-  cipher.setAAD(Buffer.from(id));
-  const data={accessToken:'fixture-access-'+label,refreshToken:'fixture-refresh-'+label,expiresAt:Date.now()+600000,sessionExpiresAt:Date.now()+600000,scope:'streaming'};
-  const content=Buffer.concat([cipher.update(JSON.stringify(data)),cipher.final()]);
-  const file=resolve(directory,createHash('sha256').update(id).digest('hex')+'.enc');
-  await writeFile(file,Buffer.concat([iv,cipher.getAuthTag(),content]),{flag:'wx'});
-  stored.push(file);return 'lm_spotify_session='+id;
+  const start=await fetch(base+'/api/spotify/connect',{method:'POST',headers:{Origin:base}});
+  const state=new URL((await start.json()).url).searchParams.get('state');
+  const response=await fetch(base+'/api/spotify/callback?'+new URLSearchParams({state,code:'fixture-success-'+label}),{headers:{Cookie:start.headers.get('set-cookie').split(';')[0]},redirect:'manual'});
+  assert.equal(response.headers.get('location'),base+'/?spotify=connected');
+  const session=response.headers.getSetCookie().find(value=>value.startsWith('lm_spotify_session='));
+  assert(session.includes('HttpOnly')&&session.includes('SameSite=lax')&&session.length<512);
+  const cookie=session.split(';')[0];stored.push(cookie);return cookie;
 }
 try{
   const a=await provision('a'),b=await provision('b');
@@ -64,4 +58,4 @@ try{
   assert.equal(aStatus.connected,false);assert.equal(bStatus.connected,true);
   assert.deepEqual(await tokenFor(b,markerB),{accessToken:'fixture-access-b'});
   console.log('PASS separate browser cookies receive separate short-lived tokens and isolated disconnect');
-}finally{for(const file of stored)await rm(file,{force:true});}
+}finally{for(const cookie of stored){const status=await (await fetch(base+'/api/spotify/status',{headers:{Cookie:cookie}})).json();if(status.connected)await fetch(base+'/api/spotify/disconnect',{method:'POST',headers:{Origin:base,Cookie:cookie,'X-LM-Spotify-Session':status.session}});}}

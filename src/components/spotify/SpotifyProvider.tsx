@@ -2,9 +2,10 @@
 
 import { createContext,useContext,useEffect,useRef,useState,type ReactNode } from 'react';
 import { useMusic } from '../MusicProvider';
+import type { CallbackReason } from '@/data/spotifyDiagnostics';
 import { loadSpotifySDK, SpotifyClientError, spotifyRequest, type Playback, type SDKPlayer, type SDKState, type SpotifyDevice, type SpotifyProfile, type SpotifyTrack } from './spotifyClient';
 
-type Status={configured:boolean;connected:boolean;origin?:string};
+type Status={configured:boolean;connected:boolean;origin?:string;reason?:CallbackReason};
 type PlayerState={track:SpotifyTrack|null;playing:boolean;position:number;duration:number;shuffle:boolean;repeat:'off'|'track'|'context';disallows:Record<string,boolean>};
 const EMPTY:PlayerState={track:null,playing:false,position:0,duration:0,shuffle:false,repeat:'off',disallows:{}};
 type SpotifyContextValue={

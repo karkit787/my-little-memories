@@ -32,7 +32,7 @@ export function ConfigurationDiagnostics() {
     {groups.map(group => <section key={group.name}>
       <h3>{group.name}</h3>
       <ul>{group.variables.map(variable => <li key={variable.name}>
-        <code style={{ overflowWrap: 'anywhere' }}>{variable.name}</code>{variable.name === 'SPOTIFY_TOKEN_DIRECTORY' && ' (optional)'}{' — '}
+        <code style={{ overflowWrap: 'anywhere' }}>{variable.name}</code>{' — '}
         <strong>{variable.configured ? 'Configured' : 'Missing'}</strong>
       </li>)}</ul>
     </section>)}

@@ -26,6 +26,12 @@ Little Memories includes TigerOS, TigerTube, Tigerfy, and a dynamic pixel-art be
 
 For self-hosting, run `npm run build` then `npm run start` in a Node.js environment or existing Docker host. Use HTTPS and set a strong shared media password. The bedroom and legal pages are public, while private media endpoints require a valid session. Spotify sessions remain independently authorised per browser.
 
+## Spotify sessions on Vercel
+
+Spotify now persists AES-256-GCM encrypted token records in a dedicated single-region Upstash Redis database. The browser retains an opaque HttpOnly session cookie. This addresses the confirmed `SESSION_DIRECTORY_READ_ONLY` callback failure on Vercel. The previous file storage was identical before and after the Google Drive integration; the earlier deployment's actual environment and session history are unavailable.
+
+Create a [free Upstash Redis database](https://console.upstash.com/) and configure `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` alongside the existing Spotify environment variables in Vercel Production and `.env.local` (for local Spotify use). Remove `SPOTIFY_TOKEN_DIRECTORY`, keep the encryption key stable, use the exact registered callback URI, and reconnect each browser once after deployment. The Redis Free plan currently includes 500,000 commands/month; check usage and avoid paid upgrades. See [TigerOS setup and migration details](TIGEROS.md#persistent-session-setup-vercel-and-localhost), including concurrency and revocation limitations. Google Drive credentials are separate.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

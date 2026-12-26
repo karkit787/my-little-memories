@@ -1,6 +1,6 @@
 import { connection, NextRequest, NextResponse } from 'next/server';
 import { classifyCallbackFailure, type CallbackReason } from '@/data/spotifyDiagnostics';
-import { accessToken, deleteTokens, exchangeCode, pruneExpiredTokens, randomId, readTokens, sameState, SCOPES, SESSION_COOKIE, SESSION_SECONDS, sessionMarker, SpotifyError, spotifyApi, spotifyConfig, STATE_COOKIE, validId, withSession, writeTokens } from '@/data/spotifySession';
+import { accessToken, deleteTokens, exchangeCode, randomId, readTokens, sameState, SCOPES, SESSION_COOKIE, SESSION_SECONDS, sessionMarker, SpotifyError, spotifyApi, spotifyConfig, STATE_COOKIE, validId, writeTokens } from '@/data/spotifySession';
 
 type Config=NonNullable<ReturnType<typeof spotifyConfig>>;
 type Context={params:Promise<{action:string}>};
@@ -17,7 +17,8 @@ function redirectHome(config:Config,result:string,reason?:CallbackReason){
 }
 function fail(error:unknown){
   if(error instanceof SpotifyError){
-    const response=json({error:error.message},error.status);
+    const response=json({error:error.message,...(error.reason?{reason:error.reason}:{})},error.status);
+    if(error.reason)console.error('Spotify request failed',{reason:error.reason,status:error.status});
     if(error.retryAfter)response.headers.set('Retry-After',error.retryAfter);
     return response;
   }
@@ -25,7 +26,7 @@ function fail(error:unknown){
 }
 function session(request:NextRequest){
   const id=request.cookies.get(SESSION_COOKIE)?.value;
-  if(!validId(id))throw new SpotifyError(401,'Connect your Spotify account.');
+  if(!validId(id))throw new SpotifyError(401,'Connect your Spotify account.',undefined,undefined,'SESSION_INVALID_OR_EXPIRED');
   if(request.headers.get('x-lm-spotify-session')!==sessionMarker(id))throw new SpotifyError(409,'The Spotify connection changed in another tab. Refresh the connection.');
   return id;
 }
@@ -49,18 +50,20 @@ export async function GET(request:NextRequest,{params}:Context){
   await connection();
   const {action}=await params,config=spotifyConfig();
   if(action==='status'){
-    if(!config)return json({configured:false,connected:false});
-    await pruneExpiredTokens(config);
+    if(!config)return json({configured:false,connected:false,reason:'SPOTIFY_CONFIGURATION_INVALID'});
     const id=request.cookies.get(SESSION_COOKIE)?.value;
-    const connected=validId(id)&&!!await readTokens(config,id);
-    return json({configured:true,connected,origin:config.redirect.origin,...(connected?{session:sessionMarker(id!)}:{})});
+    try{
+      const connected=validId(id)&&!!await readTokens(config,id);
+      return json({configured:true,connected,origin:config.redirect.origin,...(connected?{session:sessionMarker(id!)}:id?{reason:'SESSION_INVALID_OR_EXPIRED'}:{})});
+    }catch(error){return fail(error);}
   }
-  if(!config)return json({error:'Spotify is not configured.'},503);
+  if(!config)return json({error:'Spotify is not configured.',reason:'SPOTIFY_CONFIGURATION_INVALID'},503);
   if(action==='callback'){
     const state=request.cookies.get(STATE_COOKIE)?.value,provided=request.nextUrl.searchParams.get('state');
     const code=request.nextUrl.searchParams.get('code');
-    let response=redirectHome(config,'denied');
-    if(sameState(state,provided)&&code&&!request.nextUrl.searchParams.has('error')){
+    const stateMatches=sameState(state,provided),denied=request.nextUrl.searchParams.has('error');
+    let response=redirectHome(config,'denied',denied?'OAUTH_CONSENT_DENIED':!stateMatches?'OAUTH_STATE_INVALID':'OAUTH_CODE_MISSING');
+    if(stateMatches&&code&&!denied){
       let stage='token exchange';
       const setStage=(operation:string)=>{stage=operation;};
       try {
@@ -70,7 +73,7 @@ export async function GET(request:NextRequest,{params}:Context){
         await writeTokens(config,id,tokens,setStage);
         stage='previous session cleanup';
         const previous=request.cookies.get(SESSION_COOKIE)?.value;
-        if(validId(previous))await withSession(previous,()=>deleteTokens(config,previous));
+        if(validId(previous))await deleteTokens(config,previous);
         stage='success redirect creation';
         response=redirectHome(config,'connected');
         stage='session cookie creation';
@@ -80,7 +83,7 @@ export async function GET(request:NextRequest,{params}:Context){
         const knownCodes=['EACCES','EPERM','EROFS','ENOENT','ENOTDIR','EISDIR','EEXIST','ENOSPC','EDQUOT','EIO','EMFILE','ENFILE','EXDEV','EINVAL','ERR_CRYPTO_INVALID_KEYLEN','ERR_CRYPTO_INVALID_IV','ERR_OSSL_EVP_UNSUPPORTED','ECONNRESET','ECONNREFUSED','ETIMEDOUT','ENOTFOUND','EAI_AGAIN','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_SOCKET','CERT_HAS_EXPIRED','UNABLE_TO_VERIFY_LEAF_SIGNATURE'];
         const safeCode=(value:unknown)=>value instanceof Error && 'code' in value && typeof value.code==='string' && knownCodes.includes(value.code)?value.code:undefined;
         const errorCode=safeCode(error)||safeCode(error instanceof Error?error.cause:undefined);
-        const reason=classifyCallbackFailure(stage,error instanceof SpotifyError?error.upstream?.error:undefined,errorCode);
+        const reason=error instanceof SpotifyError&&error.reason?error.reason:classifyCallbackFailure(stage,error instanceof SpotifyError?error.upstream?.error:undefined,errorCode);
         console.error('Spotify callback failed',{
           stage,
           reason,
@@ -130,7 +133,7 @@ export async function GET(request:NextRequest,{params}:Context){
 export async function POST(request:NextRequest,{params}:Context){
   await connection();
   const {action}=await params,config=spotifyConfig();
-  if(!config)return json({error:'Spotify is not configured.'},503);
+  if(!config)return json({error:'Spotify is not configured.',reason:'SPOTIFY_CONFIGURATION_INVALID'},503);
   try{
     checkOrigin(request,config);
     if(action==='connect'){
@@ -140,7 +143,7 @@ export async function POST(request:NextRequest,{params}:Context){
     }
     if(action==='disconnect'){
       const id=request.cookies.get(SESSION_COOKIE)?.value;
-      if(validId(id)){session(request);await withSession(id,()=>deleteTokens(config,id));}
+      if(validId(id)){session(request);await deleteTokens(config,id);}
       const response=json({connected:false});response.cookies.set(SESSION_COOKIE,'',cookieOptions(config,0));response.cookies.set(STATE_COOKIE,'',cookieOptions(config,0));return response;
     }
     const id=session(request);

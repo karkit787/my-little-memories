@@ -88,9 +88,10 @@ export function SpotifyPanel({visible=true,callbackResult,callbackFailureReason}
     <div className="sp-heading"><SpotifyBrand/><span className="sp-status">{status===null?'Checking connection…':status.connected?'Connected':status.configured?'Disconnected':'Setup needed'}</span></div>
     {callbackResult&&callbackResult!=='connected'&&<div role="alert" className="sp-notice">
       <p>Spotify connection was {callbackResult==='denied'?'cancelled or denied':'unsuccessful'}. Try connecting again.</p>
-      {callbackResult==='failed'&&<><p>{CALLBACK_EXPLANATIONS[reason]}</p><p>Diagnostic code <code style={{overflowWrap:'anywhere'}}>{reason}</code></p></>}
+      {(callbackResult==='failed'||reason!=='UNKNOWN_CALLBACK_ERROR')&&<><p>{CALLBACK_EXPLANATIONS[reason]}</p><p>Diagnostic code <code style={{overflowWrap:'anywhere'}}>{reason}</code></p></>}
     </div>}
     {authenticated&&<ConfigurationDiagnostics/>}
+    {status?.reason&&!status.connected&&<p role="status" className="sp-notice">{CALLBACK_EXPLANATIONS[callbackReason(status.reason)]} <code style={{overflowWrap:'anywhere'}}>{callbackReason(status.reason)}</code></p>}
     {spotify.error&&<p className="sp-notice" role="alert">{spotify.error} <button onClick={spotify.retry}>Retry connection</button></p>}
     {!status?.connected ? <div className="sp-connect">
       <TigerMascot size={80}/><h2>Your Spotify collection</h2>
