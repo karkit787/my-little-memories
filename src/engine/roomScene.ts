@@ -226,15 +226,15 @@ function drawCreamShelfUnit(
 
 function drawWalnutDeskSetup(
   ctx: CanvasRenderingContext2D,
-  dx: number,
-  dy: number,
-  dw: number,
-  floorAnchorY: number,
+  geo: RoomGeometry,
   theme: TimeTheme,
   elapsedMs: number,
   hoveredId: string | null,
   hitboxes: InteractiveHitbox[]
 ): void {
+
+  const { x: dx, y: dy, width: dw, floorAnchorY, shelfX, shelfY, shelfW, keyboard, mouse } = geo.desk;
+  const { x: monX, y: monY, width: monW, height: monH } = geo.monitor;
 
   // Contact shadow stays attached to the room floor as the desktop moves.
   fillDitherRect(ctx, dx + 4, floorAnchorY, dw - 8, 3, PALETTE.ink, 0.25);
@@ -266,9 +266,6 @@ function drawWalnutDeskSetup(
   fillPx(ctx, dx + 1, dy + 6, dw - 2, 3, PALETTE.walnutMid);
 
   // Raised walnut monitor shelf along back
-  const shelfX = dx + 26;
-  const shelfY = dy - 12;
-  const shelfW = dw - 44;
   fillPx(ctx, shelfX + 4, shelfY + 4, 3, 8, PALETTE.metalDeep);
   fillPx(ctx, shelfX + shelfW - 7, shelfY + 4, 3, 8, PALETTE.metalDeep);
   fillPx(ctx, shelfX, shelfY, shelfW, 5, PALETTE.ink);
@@ -284,10 +281,6 @@ function drawWalnutDeskSetup(
   drawSprite(ctx, DESK_FRAME, dx + 5, dy - 10);
 
   // Prominent Black Widescreen Monitor + Webcam (interactive!)
-  const monX = shelfX + 26;
-  const monY = shelfY - 36;
-  const monW = 60;
-  const monH = 33;
   const monHovered = hoveredId === 'computer-monitor';
 
   fillPx(ctx, monX + 26, monY + monH, 8, 4, PALETTE.metalDark);
@@ -334,8 +327,8 @@ function drawWalnutDeskSetup(
   drawPixelGlow(ctx, lampX - 3, lampY + 8, 30, PALETTE.goldLight, theme.lampGlow);
 
   // Thin mechanical keyboard & slim white mouse resting flat on walnut desk
-  drawSprite(ctx, MECH_KEYBOARD, dx + 42, dy + 1);
-  drawSprite(ctx, WHITE_MOUSE, dx + 82, dy - 1);
+  drawSprite(ctx, MECH_KEYBOARD, keyboard.x, keyboard.y);
+  drawSprite(ctx, WHITE_MOUSE, mouse.x, mouse.y);
 
   // Closed grey laptop on right end of desk
   drawSprite(ctx, CLOSED_LAPTOP, dx + 114, dy);
@@ -607,10 +600,7 @@ export function renderMemoryRoom(
     // Walnut standing desk + full PC/keyboard/mouse/monitor setup
     drawWalnutDeskSetup(
       ctx,
-      geo.desk.x,
-      geo.desk.y,
-      geo.desk.width,
-      geo.desk.floorAnchorY,
+      geo,
       theme,
       elapsedMs,
       hoveredId,

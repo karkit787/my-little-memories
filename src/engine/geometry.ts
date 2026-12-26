@@ -1,3 +1,5 @@
+import { MECH_KEYBOARD, WHITE_MOUSE } from './sprites/bedroom';
+
 export interface RectBounds {
   x: number;
   y: number;
@@ -26,6 +28,8 @@ export interface RoomGeometry {
     shelfX: number;
     shelfY: number;
     shelfW: number;
+    keyboard: RectBounds;
+    mouse: RectBounds;
     walkBounds: RectBounds;
     landingRegions: LandingRegion[];
     obstructedRegions: LandingRegion[];
@@ -89,6 +93,21 @@ export function computeRoomGeometry(): RoomGeometry {
   const monW = 60;
   const monH = 33;
   const monitorMidY = Math.round(monY + monH / 2);
+
+  // Align the accessories' visible front edges on the same desktop depth.
+  const accessoryFrontY = deskY + 7;
+  const keyboard: RectBounds = {
+    x: monX + (monW - MECH_KEYBOARD.width) / 2,
+    y: accessoryFrontY - MECH_KEYBOARD.height,
+    width: MECH_KEYBOARD.width,
+    height: MECH_KEYBOARD.height,
+  };
+  const mouse: RectBounds = {
+    x: keyboard.x + keyboard.width + 4,
+    y: accessoryFrontY - (WHITE_MOUSE.height - 1),
+    width: WHITE_MOUSE.width,
+    height: WHITE_MOUSE.height,
+  };
 
   // The chair is anchored at its casters; every other dimension is derived upward.
   const chairCenterX = 240;
@@ -159,9 +178,9 @@ export function computeRoomGeometry(): RoomGeometry {
     },
     {
       id: 'desktop-accessories',
-      x: deskX + 30,
+      x: keyboard.x - 12,
       y: desktopSurfaceY + 2,
-      width: 72,
+      width: mouse.x + mouse.width - keyboard.x + 24,
       height: 2,
       valid: false,
       reason: 'keyboard and mouse',
@@ -192,6 +211,8 @@ export function computeRoomGeometry(): RoomGeometry {
       shelfX,
       shelfY,
       shelfW,
+      keyboard,
+      mouse,
       walkBounds,
       landingRegions,
       obstructedRegions,
