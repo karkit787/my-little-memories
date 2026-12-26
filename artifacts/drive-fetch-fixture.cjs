@@ -6,6 +6,10 @@ const video = {id:'video1',name:'Memory.mp4',mimeType:'video/mp4',videoMediaMeta
 const bytes = require('fs').readFileSync('public/tigertube-sample.mp4');
 global.fetch = async (input, options) => {
   const u = new URL(typeof input === 'string' ? input : input.url || input.href);
+  if(u.hostname === 'accounts.spotify.com' && process.env.SPOTIFY_CLIENT_ID === 'fixture') {
+    if(options.body.get('code') !== 'fixture-success') return Response.json({error:'invalid_grant'},{status:400});
+    return Response.json({access_token:'fixture-spotify',refresh_token:'fixture-refresh',expires_in:3600,scope:'streaming'});
+  }
   if(u.hostname === 'oauth2.googleapis.com') return Response.json({access_token:'fixture-token',expires_in:3600});
   if(u.hostname.endsWith('googleusercontent.com')) return new Response(png,{headers:{'content-type':'image/png'}});
   if(u.hostname !== 'www.googleapis.com') return original(input,options);

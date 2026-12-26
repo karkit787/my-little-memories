@@ -16,6 +16,30 @@ const spotify=require('../src/data/spotifySession.ts');
     const one=spotify.randomId(),two=spotify.randomId(),now=Date.now();
     const first={accessToken:'fixture-access-one',refreshToken:'fixture-refresh-one',expiresAt:now-1000,sessionExpiresAt:now+600000,scope:'streaming'};
     const second={...first,accessToken:'fixture-access-two',refreshToken:'fixture-refresh-two',expiresAt:now+600000};
+    let stage;
+    const recordStage=operation=>{stage=operation;};
+    for(const error of ['invalid_client','invalid_grant','unexpected-secret-value']){
+      global.fetch=async()=>Response.json({error,error_description:'fixture-secret-description'},{status:400});
+      await assert.rejects(()=>spotify.exchangeCode(config,'fixture-code',recordStage),failure=>{
+        assert.equal(stage,'token exchange rejected');
+        assert.deepEqual(failure.upstream,{status:400,error:error.startsWith('invalid_')?error:'unknown'});
+        return true;
+      });
+    }
+    global.fetch=async()=>new Response('not JSON');
+    await assert.rejects(()=>spotify.exchangeCode(config,'fixture-code',recordStage));
+    assert.equal(stage,'token response parsing');
+    global.fetch=async()=>Response.json({access_token:'fixture-access',expires_in:3600});
+    await assert.rejects(()=>spotify.exchangeCode(config,'fixture-code',recordStage));
+    assert.equal(stage,'refresh token validation');
+    await assert.rejects(()=>spotify.writeTokens({...config,key:Buffer.alloc(1)},one,first,recordStage));
+    assert.equal(stage,'token encryption');
+    const blocked=path.join(dir,'blocked');
+    await fsp.writeFile(blocked,'fixture');
+    await assert.rejects(()=>spotify.writeTokens({...config,directory:blocked},one,first,recordStage));
+    assert.equal(stage,'session directory creation');
+    await fsp.rm(blocked);
+    console.log('PASS sanitized OAuth rejection details and distinct exchange, encryption and storage stages');
     assert(spotify.sameState(one,one));assert(!spotify.sameState(one,two));assert(!spotify.sameState(one,'invalid'));
     console.log('PASS random OAuth state validation');
     await spotify.writeTokens(config,one,first);await spotify.writeTokens(config,two,second);

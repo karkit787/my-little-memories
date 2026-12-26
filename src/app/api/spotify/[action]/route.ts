@@ -57,14 +57,33 @@ export async function GET(request:NextRequest,{params}:Context){
     const code=request.nextUrl.searchParams.get('code');
     let response=redirectHome(config,'denied');
     if(sameState(state,provided)&&code&&!request.nextUrl.searchParams.has('error')){
+      let stage='token exchange';
+      const setStage=(operation:string)=>{stage=operation;};
       try {
-        const tokens=await exchangeCode(config,code),id=randomId();
-        await writeTokens(config,id,tokens);
+        const tokens=await exchangeCode(config,code,setStage);
+        stage='session ID generation';
+        const id=randomId();
+        await writeTokens(config,id,tokens,setStage);
+        stage='previous session cleanup';
         const previous=request.cookies.get(SESSION_COOKIE)?.value;
         if(validId(previous))await withSession(previous,()=>deleteTokens(config,previous));
+        stage='success redirect creation';
         response=redirectHome(config,'connected');
+        stage='session cookie creation';
         response.cookies.set(SESSION_COOKIE,id,cookieOptions(config,SESSION_SECONDS));
-      }catch{response=redirectHome(config,'failed');}
+      }catch(error){
+        // Keep OAuth codes, tokens, cookies and filesystem paths out of logs.
+        const knownCodes=['EACCES','EPERM','EROFS','ENOENT','ENOTDIR','EISDIR','EEXIST','ENOSPC','EDQUOT','EIO','EMFILE','ENFILE','EXDEV','EINVAL','ERR_CRYPTO_INVALID_KEYLEN','ERR_CRYPTO_INVALID_IV','ERR_OSSL_EVP_UNSUPPORTED','ECONNRESET','ECONNREFUSED','ETIMEDOUT','ENOTFOUND','EAI_AGAIN','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_SOCKET','CERT_HAS_EXPIRED','UNABLE_TO_VERIFY_LEAF_SIGNATURE'];
+        const safeCode=(value:unknown)=>value instanceof Error && 'code' in value && typeof value.code==='string' && knownCodes.includes(value.code)?value.code:undefined;
+        console.error('Spotify callback failed',{
+          stage,
+          status:error instanceof SpotifyError?error.status:undefined,
+          upstream:error instanceof SpotifyError?error.upstream:undefined,
+          code:safeCode(error)||safeCode(error instanceof Error?error.cause:undefined),
+          timeout:error instanceof Error && (error.name==='TimeoutError'||error.name==='AbortError'),
+        });
+        response=redirectHome(config,'failed');
+      }
     }
     response.cookies.set(STATE_COOKIE,'',cookieOptions(config,0));
     return response;

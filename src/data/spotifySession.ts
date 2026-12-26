@@ -56,13 +56,20 @@ export async function readTokens(config:Config,id:string):Promise<Tokens|null> {
     return tokens;
   }catch{return null;}
 }
-export async function writeTokens(config:Config,id:string,tokens:Tokens) {
+export async function writeTokens(config:Config,id:string,tokens:Tokens,stage?:(operation:string)=>void) {
+  stage?.('session directory creation');
   await mkdir(config.directory,{recursive:true,mode:0o700});
+  stage?.('session record preparation');
   const file=recordPath(config,id),temp=file+'.'+randomId()+'.tmp';
   try {
-    await writeFile(temp,encryptTokens(tokens,config.key,id),{mode:0o600,flag:'wx'});
+    stage?.('token encryption');
+    const encrypted=encryptTokens(tokens,config.key,id);
+    stage?.('session file write');
+    await writeFile(temp,encrypted,{mode:0o600,flag:'wx'});
     const expiry=new Date(tokens.sessionExpiresAt);
+    stage?.('session file expiry');
     await utimes(temp,expiry,expiry);
+    stage?.('session file rename');
     await rename(temp,file);
   }finally{await rm(temp,{force:true}).catch(()=>{});}
 }
@@ -82,26 +89,34 @@ export async function pruneExpiredTokens(config:Config) {
   }catch{}
 }
 export class SpotifyError extends Error {
-  constructor(public status:number,message:string,public retryAfter?:string){super(message);}
+  constructor(public status:number,message:string,public retryAfter?:string,public upstream?:{status:number;error:string}){super(message);}
 }
 type TokenResponse = {access_token:string;refresh_token?:string;expires_in:number;scope?:string};
-async function exchange(config:Config,body:URLSearchParams):Promise<TokenResponse> {
+async function exchange(config:Config,body:URLSearchParams,stage?:(operation:string)=>void):Promise<TokenResponse> {
+  stage?.('token exchange request');
   const response=await fetch('https://accounts.spotify.com/api/token',{
     method:'POST',
     headers:{'Authorization':'Basic '+Buffer.from(config.clientId+':'+config.secret).toString('base64'),'Content-Type':'application/x-www-form-urlencoded'},
     body,cache:'no-store',signal:AbortSignal.timeout(15000),
   });
   if(!response.ok){
-    const result=await response.json().catch(()=>({})) as {error?:string};
-    if(result.error==='invalid_grant')throw new SpotifyError(401,'Spotify authorisation expired or was revoked. Reconnect your account.');
-    throw new SpotifyError(response.status===429?429:502,'Spotify token exchange is unavailable. Check the app configuration or try again.',response.headers.get('retry-after')||undefined);
+    stage?.('token exchange rejected');
+    const result=await response.json().catch(()=>null) as {error?:string}|null;
+    // Only standard OAuth error identifiers may be logged. Descriptions may contain secrets.
+    const knownErrors=['invalid_request','invalid_client','invalid_grant','unauthorized_client','unsupported_grant_type','invalid_scope','server_error','temporarily_unavailable'];
+    const upstream={status:response.status,error:result?.error&&knownErrors.includes(result.error)?result.error:'unknown'};
+    if(result?.error==='invalid_grant')throw new SpotifyError(401,'Spotify authorisation expired or was revoked. Reconnect your account.',undefined,upstream);
+    throw new SpotifyError(response.status===429?429:502,'Spotify token exchange is unavailable. Check the app configuration or try again.',response.headers.get('retry-after')||undefined,upstream);
   }
+  stage?.('token response parsing');
   const data=await response.json() as TokenResponse;
-  if(!data.access_token||!Number.isFinite(data.expires_in))throw new SpotifyError(502,'Spotify returned an invalid token response.');
+  stage?.('token response validation');
+  if(!data||!data.access_token||!Number.isFinite(data.expires_in))throw new SpotifyError(502,'Spotify returned an invalid token response.');
   return data;
 }
-export async function exchangeCode(config:Config,code:string):Promise<Tokens> {
-  const data=await exchange(config,new URLSearchParams({grant_type:'authorization_code',code,redirect_uri:config.redirect.href}));
+export async function exchangeCode(config:Config,code:string,stage?:(operation:string)=>void):Promise<Tokens> {
+  const data=await exchange(config,new URLSearchParams({grant_type:'authorization_code',code,redirect_uri:config.redirect.href}),stage);
+  stage?.('refresh token validation');
   if(!data.refresh_token)throw new SpotifyError(502,'Spotify did not return a refresh token.');
   return {accessToken:data.access_token,refreshToken:data.refresh_token,expiresAt:Date.now()+data.expires_in*1000,sessionExpiresAt:Date.now()+SESSION_SECONDS*1000,scope:data.scope||''};
 }
