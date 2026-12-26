@@ -1,69 +1,180 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Album, MOCK_ALBUMS } from '@/data/mockAlbums';
+import { getTimeOfDayFromHour } from '@/engine/palette';
+import { InteractiveHitbox, TimeOfDay } from '@/engine/types';
+import { MemoryRoomCanvas } from '@/components/MemoryRoomCanvas';
+import { ScrapbookModal } from '@/components/ScrapbookModal';
+import { TimeToggle } from '@/components/TimeToggle';
+import { TigerOS, AppId } from '@/components/tigeros/TigerOS';
+import { EnvironmentProvider, useEnvironment, clockParts } from '@/components/EnvironmentProvider';
+import { MusicProvider } from '@/components/MusicProvider';
+import { SpotifyProvider } from '@/components/spotify/SpotifyProvider';
+import { BedroomMiniPlayer } from '@/components/tigeros/Tigerfy';
+import { computeRoomGeometry } from '@/engine/geometry';
+
+export default function HomePage() {
+  return <EnvironmentProvider><MusicProvider><SpotifyProvider><Bedroom/></SpotifyProvider></MusicProvider></EnvironmentProvider>;
+}
+function Bedroom(){
+  const {clock,now,hour,atmosphere,setClock,setTime}=useEnvironment();
+
+  const [activeAlbum, setActiveAlbum] = useState<Album | null>(null);
+  const [originRect, setOriginRect] = useState<DOMRect | null>(null);
+  const [inspectedNote, setInspectedNote] = useState<InteractiveHitbox | null>(null);
+  const [showShelfIndex, setShowShelfIndex] = useState(false);
+  const [computerOrigin, setComputerOrigin] = useState<DOMRect | null>(null);
+  const [computerOpen, setComputerOpen] = useState(false);
+  const [appRequest,setAppRequest]=useState<{id:AppId;seq:number}>();
+
+  const effectiveTime = getTimeOfDayFromHour(hour);
+  const changeTime=(mode:'auto'|TimeOfDay)=>{
+    if(mode==='auto')setClock({mode:'real'});
+    else setTime({morning:'06:30',afternoon:'12:00',sunset:'18:30',night:'00:00'}[mode]);
+  };
+  const openApp=(id:AppId)=>{
+    const canvas=document.querySelector<HTMLCanvasElement>('canvas[aria-label="Little Memories interactive pixel-art bedroom with Tiger"]');
+    if(!canvas)return;
+    const rect=canvas.getBoundingClientRect(),monitor=computeRoomGeometry(canvas.width===220).monitor;
+    setComputerOrigin(new DOMRect(rect.left+(monitor.x+2)*rect.width/canvas.width,rect.top+(monitor.y+2)*rect.height/canvas.height,(monitor.width-4)*rect.width/canvas.width,(monitor.height-5)*rect.height/canvas.height));
+    setAppRequest(prev=>({id,seq:(prev?.seq||0)+1}));setComputerOpen(true);
+  };
+  useEffect(()=>{
+    if(!new URLSearchParams(location.search).has('spotify'))return;
+    const frame=requestAnimationFrame(()=>openApp('music'));
+    return()=>cancelAnimationFrame(frame);
+    // Open Tigerfy after the OAuth redirect, once the bedroom canvas exists.
+  },[]);
+
+  const handleSelectAlbum = (album: Album, rect: DOMRect) => {
+    setInspectedNote(null);
+    setOriginRect(rect);
+    setActiveAlbum(album);
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#261A16] px-2 py-3 sm:px-4">
+      {/* Subtle top HUD */}
+      <header className="z-20 mb-2.5 flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-3">
+          <h1 className="font-pixel text-base sm:text-lg font-bold tracking-wide text-[#F7EFE2]">
+            Little Memories
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+          <span className="hidden font-pixel text-xs text-[#D4BEAA] sm:inline">
+            · Click an album on the shelves or pet Tiger
+          </span>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowShelfIndex((v) => !v)}
+            className="pixel-box-sm bg-[#F7EFE2]/95 px-2.5 py-1 font-pixel text-[11px] text-[#261A16] hover:bg-[#EADBC8] cursor-pointer"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            {showShelfIndex ? 'Hide Index' : 'Albums'}
+          </button>
+          <TimeToggle
+            mode={clock.mode==='real'?'auto':effectiveTime}
+            activeTime={effectiveTime}
+            onChange={changeTime}
+          />
+          <button className="pixel-box-sm bg-[#F7EFE2] px-2 py-1 font-pixel text-xs" onClick={()=>openApp('atmosphere')}>Weather</button>
+          <button className="pixel-box-sm bg-[#F7EFE2] px-2 py-1 font-pixel text-xs" onClick={()=>openApp('clock')}>{clockParts(now,clock.timezone).time}</button>
         </div>
-      </main>
-    </div>
+      </header>
+
+      {/* Accessible / Quick-Jump Shelf Index */}
+      <AnimatePresence>
+        {showShelfIndex && (
+          <motion.nav
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16 }}
+            aria-label="Album shelf index"
+            className="pixel-box-sm z-20 mb-3 flex w-full max-w-5xl flex-wrap items-center gap-2 bg-[#F7EFE2] px-3 py-2"
+          >
+            {MOCK_ALBUMS.map((album) => (
+              <button
+                key={album.id}
+                type="button"
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  handleSelectAlbum(album, rect);
+                  setShowShelfIndex(false);
+                }}
+                className="flex items-center gap-1.5 border border-[#261A16] bg-[#FFF8EC] px-2 py-1 font-pixel text-xs text-[#261A16] hover:bg-[#EADBC8] cursor-pointer"
+              >
+                <span
+                  className="inline-block h-2.5 w-2.5 border border-[#261A16]"
+                  style={{ backgroundColor: album.coverColor }}
+                />
+                <span>{album.title}</span>
+                <span className="text-[10px] text-[#7B523B]">({album.dateRange})</span>
+              </button>
+            ))}
+          </motion.nav>
+        )}
+      </AnimatePresence>
+
+      {/* The Memory Room Canvas */}
+      <MemoryRoomCanvas
+        albums={MOCK_ALBUMS}
+        timeOfDay={effectiveTime}
+        hour={hour}
+        atmosphere={atmosphere}
+        hidden={computerOpen}
+        openingAlbumId={activeAlbum?.id ?? null}
+        onSelectAlbum={handleSelectAlbum}
+        onInspectObject={(hb) => setInspectedNote(hb)}
+        onUseComputer={(rect) => { setComputerOrigin(rect); setComputerOpen(true); }}
+      />
+      <BedroomMiniPlayer onOpen={()=>openApp('music')}/>
+
+      {computerOrigin && (
+        <TigerOS open={computerOpen} origin={computerOrigin} request={appRequest}
+          onExit={() => { setComputerOpen(false); document.querySelector<HTMLCanvasElement>('canvas[aria-label="Little Memories interactive pixel-art bedroom with Tiger"]')?.focus(); }} onAlbum={handleSelectAlbum} />
+      )}
+
+      {/* Cozy object inspection toast (e.g. Mochi the cat or Vintage Camera) */}
+      <AnimatePresence>
+        {inspectedNote && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            className="pixel-box-sm fixed bottom-4 z-30 flex items-center gap-3 bg-[#F7EFE2] px-3.5 py-2"
+          >
+            <div>
+              <p className="font-pixel text-xs font-semibold text-[#261A16]">
+                {inspectedNote.label}
+              </p>
+              {inspectedNote.subtitle && (
+                <p className="font-hand text-base leading-none text-[#5A3A29]">
+                  {inspectedNote.subtitle}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setInspectedNote(null)}
+              className="font-pixel text-xs text-[#7B523B] hover:text-[#261A16] cursor-pointer"
+              aria-label="Dismiss note"
+            >
+              ✕
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Tactile Scrapbook Modal */}
+      <ScrapbookModal
+        album={activeAlbum}
+        originRect={originRect}
+        onClose={() => setActiveAlbum(null)}
+      />
+    </main>
   );
 }

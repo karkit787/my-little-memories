@@ -1,26 +1,53 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-ink: #261A16;
+  --cream: #F7EFE2;
+  --cream-mid: #EADBC8;
+  --wood-dark: #5A3A29;
+  --wood-mid: #7B523B;
+  --sage: #7A9478;
+  --pink: #D49B94;
+  --gold: #F2C97D;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-pixel: var(--font-pixel);
+  --font-hand: var(--font-hand);
+  --font-serif: var(--font-serif);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Crisp nearest-neighbour scaling for the pixel-art canvas */
+.pixel-canvas {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Warm subtle paper grain for the scrapbook spread */
+.scrapbook-paper {
+  background-color: #FBF5EA;
+  background-image:
+    radial-gradient(rgba(123, 82, 59, 0.06) 1px, transparent 0),
+    radial-gradient(rgba(212, 155, 148, 0.05) 1px, transparent 0);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+}
+
+/* Stepped pixel-art border shadow */
+.pixel-box {
+  box-shadow:
+    0 3px 0 0 #261A16,
+    0 -3px 0 0 #261A16,
+    3px 0 0 0 #261A16,
+    -3px 0 0 0 #261A16;
+}
+
+.pixel-box-sm {
+  box-shadow:
+    0 2px 0 0 #261A16,
+    0 -2px 0 0 #261A16,
+    2px 0 0 0 #261A16,
+    -2px 0 0 0 #261A16;
 }

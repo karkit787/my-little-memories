@@ -16,6 +16,16 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+Little Memories includes TigerOS, TigerTube, Tigerfy, and a dynamic pixel-art bedroom.
+
+- Click the monitor to open TigerOS, or use the bedroom's Tigerfy, Weather and clock shortcuts.
+- Tigerfy accepts audio files you own or are licensed to play. The local queue and optional track, album and playlist mood tags remain in the current page session. Playback continues when the app is closed or the bedroom is visible. Volume and atmosphere preferences are stored in the browser.
+- Atmosphere Settings controls weather independently of the shared clock. Date and Time defaults to Asia/Singapore and supports real, running virtual and frozen time.
+- Tigerfy includes an independently authenticated Spotify source using the official Web Playback SDK and supported Web API operations. Spotify is optional and requires developer credentials, Premium and eligible accounts. See [the Spotify Developer Policy](https://developer.spotify.com/policy) and [TigerOS setup](TIGEROS.md).
+- Copy `.env.example` to `.env.local` if configuring the optional private Google Drive video provider. Do not put secrets in public environment variables.
+
+For self-hosting, run `npm run build` then `npm run start` in a Node.js environment or existing Docker host. Use HTTPS and a private deployment. Separate authenticated website identities are still required before sharing private account data between users.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

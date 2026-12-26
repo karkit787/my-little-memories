@@ -1,0 +1,69 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Load the TypeScript server module with the existing compiler. */
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const fsp=require('node:fs/promises');
+const os=require('node:os');
+const path=require('node:path');
+const crypto=require('node:crypto');
+const ts=require('typescript');
+require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,file);
+const spotify=require('../src/data/spotifySession.ts');
+(async()=>{
+  const dir=await fsp.mkdtemp(path.join(os.tmpdir(),'little-memories-spotify-test-'));
+  const originalFetch=global.fetch;
+  try{
+    const config={clientId:'test-client',secret:'test-secret',redirect:new URL('http://127.0.0.1:3100/api/spotify/callback'),key:crypto.randomBytes(32),directory:dir};
+    const one=spotify.randomId(),two=spotify.randomId(),now=Date.now();
+    const first={accessToken:'fixture-access-one',refreshToken:'fixture-refresh-one',expiresAt:now-1000,sessionExpiresAt:now+600000,scope:'streaming'};
+    const second={...first,accessToken:'fixture-access-two',refreshToken:'fixture-refresh-two',expiresAt:now+600000};
+    assert(spotify.sameState(one,one));assert(!spotify.sameState(one,two));assert(!spotify.sameState(one,'invalid'));
+    console.log('PASS random OAuth state validation');
+    await spotify.writeTokens(config,one,first);await spotify.writeTokens(config,two,second);
+    const records=await fsp.readdir(dir);
+    for(const record of records){const bytes=await fsp.readFile(path.join(dir,record));assert(!bytes.includes(Buffer.from('fixture-refresh')));assert(!bytes.includes(Buffer.from('fixture-access')));}
+    assert.deepEqual(await spotify.readTokens(config,one),first);
+    assert.deepEqual(await spotify.readTokens(config,two),second);
+    assert.equal(await spotify.readTokens(config,spotify.randomId()),null);
+    assert.throws(()=>spotify.decryptTokens(spotify.encryptTokens(first,config.key,one),config.key,two));
+    console.log('PASS encrypted persistence, authenticated record binding and isolated sessions');
+    let exchanges=0;
+    global.fetch=async(url,options)=>{
+      assert.equal(url,'https://accounts.spotify.com/api/token');
+      assert.equal(options.body.get('refresh_token'),'fixture-refresh-one');
+      exchanges++;
+      return Response.json({access_token:'refreshed-access-one',refresh_token:'rotated-refresh-one',expires_in:3600,scope:'streaming'});
+    };
+    const tokens=await Promise.all([spotify.accessToken(config,one),spotify.accessToken(config,one),spotify.accessToken(config,two)]);
+    assert.deepEqual(tokens,['refreshed-access-one','refreshed-access-one','fixture-access-two']);
+    assert.equal(exchanges,1);
+    assert.equal((await spotify.readTokens(config,one)).refreshToken,'rotated-refresh-one');
+    console.log('PASS serialized access-token renewal and refresh-token rotation');
+    let apiAttempts=0;
+    global.fetch=async(url,options)=>{
+      if(url.includes('accounts.spotify.com')){
+        assert.equal(options.body.get('refresh_token'),'rotated-refresh-one');
+        return Response.json({access_token:'recovered-token',expires_in:3600});
+      }
+      assert.equal(url,'https://api.spotify.com/v1/me');
+      apiAttempts++;
+      if(apiAttempts===1)return new Response(null,{status:401});
+      assert.equal(options.headers.Authorization,'Bearer recovered-token');
+      return Response.json({id:'fixture-user'});
+    };
+    const recovered=await spotify.spotifyApi(config,one,'me');
+    assert.equal(recovered.status,200);assert.equal(apiAttempts,2);
+    console.log('PASS one retry after an expired access token');
+    global.fetch=async()=>Response.json({error:'invalid_grant'},{status:400});
+    await assert.rejects(()=>spotify.accessToken(config,one,'recovered-token'),error=>error.status===401);
+    assert.equal(await spotify.readTokens(config,one),null);
+    assert.deepEqual(await spotify.readTokens(config,two),second);
+    console.log('PASS revoked credentials removed without affecting another session');
+    await spotify.withSession(two,()=>spotify.deleteTokens(config,two));
+    assert.equal(await spotify.readTokens(config,two),null);
+    console.log('PASS disconnect deletes only the selected session');
+  }finally{
+    global.fetch=originalFetch;
+    // Only the exact fresh fixture directory is removed.
+    if(path.dirname(dir)===os.tmpdir()&&path.basename(dir).startsWith('little-memories-spotify-test-'))await fsp.rm(dir,{recursive:true,force:true});
+  }
+})().catch(error=>{console.error(error);process.exitCode=1;});
