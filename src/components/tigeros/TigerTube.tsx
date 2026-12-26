@@ -49,7 +49,7 @@ function PrivateTigerTube({ visible }: { visible: boolean }) {
       if (e.name !== 'AbortError') { setError(e.message); setLoading(false); }
     });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, visible]);
   useEffect(() => { if (!visible) player.current?.pause(); }, [visible]);
   const update = (fn: (current: LibraryState) => LibraryState) => {
     const next = fn(readState());
@@ -69,7 +69,7 @@ function PrivateTigerTube({ visible }: { visible: boolean }) {
     .sort((a,b) => section === 'Watch history' ? library.history.indexOf(a.id)-library.history.indexOf(b.id) : b.date.localeCompare(a.date));
   const card = (video: MemoryVideo) => <article className="tt-card" key={video.id}>
     <button className="tt-thumbnail" onClick={() => watch(video)} aria-label={`Watch ${video.title}`}>
-      {video.thumbnail ? <img src={video.thumbnail} alt=""/> : <video src={video.src+'#t=0.5'} muted preload="metadata" playsInline aria-hidden="true"/>}
+      {video.thumbnail ? <img src={video.thumbnail} alt="" loading="lazy"/> : <span aria-hidden="true">Video</span>}
       <span className="tt-play">▶</span><span className="tt-duration">{duration(video.duration)}</span>
       {library.progress[video.id] > 0 && <span className="tt-progress" style={{ width: Math.min(100, library.progress[video.id]/Math.max(1, video.duration)*100)+'%' }}/>}
     </button><button className="tt-video-title" onClick={() => watch(video)}>{video.title}</button>

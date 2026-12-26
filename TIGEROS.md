@@ -55,6 +55,7 @@ The four example records deliberately share one five-second local CC0 clip, the 
 The default provider is mock media. To switch to a real library, configure these server-side environment variables:
 
 ```dotenv
+DRIVE_IMAGE_FOLDER_ID=
 DRIVE_VIDEO_FOLDER_ID=
 DRIVE_CLIENT_ID=
 DRIVE_CLIENT_SECRET=
@@ -63,12 +64,16 @@ MEDIA_ACCESS_PASSWORD=
 ```
 
 1. Enable the Google Drive API in your Google Cloud project and configure an OAuth client.
-2. Obtain a refresh token through Google's OAuth consent flow with the `https://www.googleapis.com/auth/drive.readonly` scope. Use an account that has access to the intended video folder.
-3. Set the video folder ID to the Videos folder within Little Memories (or any other intended video root). The provider recursively scans its child folders and uses their names as categories.
+2. Obtain a refresh token through Google's OAuth consent flow with the `https://www.googleapis.com/auth/drive.readonly` scope. Use an account that has access to the intended Images and Videos folders.
+3. Set DRIVE_IMAGE_FOLDER_ID to Images. Each immediate child folder becomes an album with a stable ID and book style. Set the video folder ID to the Videos folder within Little Memories (or any other intended video root). The provider recursively scans its child folders and uses their names as categories.
 4. Set a strong, unique media access password. Use HTTPS when exposing the application beyond localhost. The public bedroom is available without authentication. Opening an album or unlocking TigerTube prompts for this password. The private album and video endpoints validate a signed HttpOnly session cookie, which lasts up to 30 days. Use Lock private memories in the About panel to clear the session. The server fails closed if the password is absent.
-5. Restart the application and open TigerTube. Refresh library triggers a fresh scan; ordinary requests refresh the server's metadata after five minutes.
+5. Restart the application and open Albums or TigerTube. Configure the same environment variables in Vercel and redeploy once to apply them. Refresh library triggers a fresh scan; ordinary requests refresh the server's metadata after five minutes.
 
-Credentials stay on the server. File IDs are checked against the recursively discovered video library, and the server forwards a single valid HTTP Range request to Drive's blob download endpoint. The response stream is passed directly to the client. Thumbnails are fetched on demand from Google-hosted thumbnail URLs and cached in a bounded in-memory cache. Metadata is also cached in server process memory. Both caches are rebuilt on demand after a restart. No entire video files are downloaded into server memory or stored locally.
+Credentials stay on the server. File IDs are checked against the recursively discovered video library, and the server forwards a single valid HTTP Range request to Drive's blob download endpoint. The response stream is passed directly to the client. Thumbnails are streamed on demand from Google-hosted thumbnail URLs. Photo originals are streamed on demand in the lightbox. Metadata is also cached in server process memory. The metadata caches are rebuilt on demand after a restart. No entire video files are downloaded into server memory or stored locally.
+
+The bookshelf displays six books per page with navigation for larger libraries. The bedroom and TigerOS Albums share the same metadata provider. Partial Drive configuration or API failures show an error. All Drive settings must be blank to enable labelled demo media. No redeployment is needed for subsequent Drive uploads or folder changes.
+
+On Vercel Hobby with Fluid compute, streamed responses are exempt from the 4.5 MB buffered response limit, but a request can run for at most 300 seconds. Long or slow video transfers can time out, and repeated playback or seeking consumes transfer allowance. Large metadata listings can also exceed the buffered response limit. See https://vercel.com/docs/functions/limitations and https://vercel.com/docs/plans/hobby. Production streaming still needs a live deployment test.
 
 Drive playback depends on the original codec and browser support. Unsupported formats display a friendly playback error. The app does not transcode video. User preferences are browser-local, with no cross-device database sync. Drive integration requires real credentials and has not been tested against a private account.
 

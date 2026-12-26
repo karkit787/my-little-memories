@@ -4,6 +4,7 @@ import { AlbumSpriteSpec } from '@/engine/sprites/albums';
 export interface PhotoMemory {
   id: string;
   src: string;
+  previewSrc?: string;
   caption: string;
   date: string;
   location?: string;

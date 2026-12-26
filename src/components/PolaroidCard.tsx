@@ -59,10 +59,10 @@ export function PolaroidCard({ photo, onOpen }: PolaroidCardProps) {
       <div className="relative aspect-[4/3] w-full overflow-hidden border border-[#261A16]/25 bg-[#EADBC8]">
         {/* High-resolution photograph — intentionally NOT pixelated */}
         <img
-          src={photo.src}
+          src={photo.previewSrc || photo.src}
           alt={photo.caption}
           loading="lazy"
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
         />
       </div>
 

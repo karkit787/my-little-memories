@@ -103,6 +103,7 @@ export function PhotoLightbox({
             <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden border-2 border-[#261A16] bg-[#261A16]">
               <img
                 src={activePhoto.src}
+                onError={event => { const image = event.currentTarget; if (activePhoto.previewSrc && image.getAttribute('src') !== activePhoto.previewSrc) image.src = activePhoto.previewSrc; else image.alt = 'Photo unavailable or unsupported'; }}
                 alt={activePhoto.caption}
                 className="max-h-[65vh] w-auto object-contain"
               />

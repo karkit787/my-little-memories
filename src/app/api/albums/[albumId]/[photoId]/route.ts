@@ -1,5 +1,7 @@
-﻿import { connection } from 'next/server';
+import { connection } from 'next/server';
 import { authorizeMedia } from '@/data/privateAccess';
+import { driveEnabled, driveError } from '@/data/driveMedia';
+import { serveDrivePhoto } from '@/data/driveAlbums';
 import { MOCK_ALBUMS } from '@/data/mockAlbums';
 
 export async function GET(request: Request, { params }: { params: Promise<{ albumId: string; photoId: string }> }) {
@@ -7,6 +9,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ albu
   const denied = authorizeMedia(request);
   if (denied) return denied;
   const { albumId, photoId } = await params;
+  if (driveEnabled()) {
+    try { return await serveDrivePhoto(request, albumId, photoId); }
+    catch (error) { return driveError(error); }
+  }
   const photo = MOCK_ALBUMS.find(album => album.id === albumId)?.photos.find(item => item.id === photoId);
   const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
   if (!photo) return new Response(null, { status: 404, headers });

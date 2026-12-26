@@ -1,6 +1,6 @@
 import { connection } from 'next/server';
 import { MOCK_VIDEOS } from '@/data/videoLibrary';
-import { driveEnabled, driveLibrary } from '@/data/driveMedia';
+import { driveEnabled, driveLibrary, driveError } from '@/data/driveMedia';
 import { authorizeMedia } from '@/data/privateAccess';
 
 export async function GET(request: Request) {
@@ -10,5 +10,5 @@ export async function GET(request: Request) {
   try {
     const entries=await driveLibrary(new URL(request.url).searchParams.has('refresh'));
     return Response.json(entries.map(entry=>entry.video),{headers:{'Cache-Control':'private, no-store'}});
-  } catch { return Response.json({error:'Private library unavailable'},{status:503}); }
+  } catch (error) { return driveError(error); }
 }

@@ -21,8 +21,11 @@ export default function HomePage() {
 }
 function Bedroom(){
   const {clock,now,hour,atmosphere,setClock,setTime}=useEnvironment();
-  const { albums, unlock, authenticated, lock } = useMediaAccess();
+  const { albums, unlock, authenticated, lock, refresh, checking, libraryError } = useMediaAccess();
 
+  const [shelfPage, setShelfPage] = useState(0);
+  const pageCount = Math.max(1, Math.ceil(albums.length / 6));
+  const visiblePage = Math.min(shelfPage, pageCount - 1);
   const [activeAlbum, setActiveAlbum] = useState<Album | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
   const [inspectedNote, setInspectedNote] = useState<InteractiveHitbox | null>(null);
@@ -53,10 +56,11 @@ function Bedroom(){
   const handleSelectAlbum = async (album: Album, rect: DOMRect) => {
     const index = albums.findIndex(item => item.id === album.id);
     const unlocked = await unlock();
-    if (!unlocked || !unlocked[index]) return;
+    const selected = authenticated ? unlocked?.find(item => item.id === album.id) : unlocked?.[index];
+    if (!selected) { setShowShelfIndex(true); return; }
     setInspectedNote(null);
     setOriginRect(rect);
-    setActiveAlbum(unlocked[index]);
+    setActiveAlbum(selected);
   };
 
   return (
@@ -94,7 +98,7 @@ function Bedroom(){
         <summary>About</summary>
         <section>
           <h2>Little Memories</h2>
-          <p>A cozy personal pixel-art bedroom and digital scrapbook for two authorised users. Explore the room, pet Tiger and enjoy music. Private videos are streamed from a configured Google Drive folder using read-only access. Private albums and videos require a shared password.</p>
+          <p>A cozy personal pixel-art bedroom and digital scrapbook for two authorised users. Explore the room, pet Tiger and enjoy music. Private photographs and videos are streamed from configured Google Drive folders using read-only access. Private albums and videos require a shared password.</p>
           <nav aria-label="Legal information"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a></nav>
           {authenticated && <button type="button" onClick={() => void lock()}>Lock private memories</button>}
         </section>
@@ -111,6 +115,11 @@ function Bedroom(){
             aria-label="Album shelf index"
             className="room-shelf-index pixel-box-sm flex flex-wrap items-center gap-2 bg-[#F7EFE2] px-3 py-2"
           >
+            {!authenticated && <button onClick={() => void unlock()}>Unlock memories</button>}
+            {authenticated && <button disabled={checking} onClick={() => void refresh()}>Refresh library</button>}
+            {checking && <span>Checking library…</span>}
+            {libraryError && <p role="alert">{libraryError}</p>}
+            {authenticated && !checking && !libraryError && !albums.length && <p>No album folders yet.</p>}
             {albums.map((album) => (
               <button
                 key={album.id}
@@ -136,7 +145,7 @@ function Bedroom(){
 
       {/* The Memory Room Canvas */}
       <MemoryRoomCanvas
-        albums={albums}
+        albums={albums.slice(visiblePage * 6, visiblePage * 6 + 6)}
         timeOfDay={effectiveTime}
         hour={hour}
         atmosphere={atmosphere}
@@ -146,6 +155,7 @@ function Bedroom(){
         onInspectObject={(hb) => setInspectedNote(hb)}
         onUseComputer={(rect) => { setComputerOrigin(rect); setComputerOpen(true); }}
       />
+      {authenticated && pageCount > 1 && <nav className="shelf-pagination pixel-box-sm" aria-label="Bookshelf pages"><button aria-label="Previous shelf" disabled={visiblePage === 0} onClick={() => setShelfPage(visiblePage - 1)}>←</button><span>Shelf {visiblePage + 1} / {pageCount}</span><button aria-label="Next shelf" disabled={visiblePage === pageCount - 1} onClick={() => setShelfPage(visiblePage + 1)}>→</button></nav>}
       <BedroomMiniPlayer onOpen={()=>openApp('music')}/>
 
       {computerOrigin && (
