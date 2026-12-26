@@ -29,7 +29,6 @@ import {
 import { InteractiveHitbox, PixelSprite, TimeOfDay } from './types';
 
 export const DESKTOP_SIZE = { width: 400, height: 225 } as const;
-export const MOBILE_SIZE = { width: 220, height: 340 } as const;
 
 export interface AlbumVisualItem {
   id: string;
@@ -97,7 +96,8 @@ function drawWallsAndWalnutFloor(
   w: number,
   h: number,
   floorY: number,
-  cornerX: number
+  cornerX: number,
+  originX = 0
 ): void {
   // Cream-white walls with subtle ambient occlusion at corner
   fillPx(ctx, 0, 0, cornerX, floorY, PALETTE.wallBase);
@@ -115,12 +115,12 @@ function drawWallsAndWalnutFloor(
   for (let y = floorY; y < h; y += 9) {
     fillPx(ctx, 0, y, w, 1, PALETTE.walnutDeep);
     fillPx(ctx, 0, y + 1, w, 1, PALETTE.walnutLight);
-    for (let gx = 12; gx < w - 10; gx += 34) {
+    for (let gx = originX === 0 ? 12 : ((originX + 12) % 34 + 34) % 34 - 34; gx < (originX === 0 ? w - 10 : w); gx += 34) {
       fillPx(ctx, gx, y + 4, 14, 1, PALETTE.walnutDark);
       fillPx(ctx, gx + 18, y + 6, 10, 1, PALETTE.walnutHighlight);
     }
     const stagger = ((y - floorY) / 9) % 2 === 0 ? 18 : 44;
-    for (let x = stagger; x < w; x += 52) {
+    for (let x = originX === 0 ? stagger : ((originX + stagger) % 52 + 52) % 52; x < w; x += 52) {
       fillPx(ctx, x, y + 1, 1, 8, PALETTE.walnutDeep);
     }
   }
@@ -354,9 +354,9 @@ function drawDoorAndWardrobe(
   fillPx(ctx, x + 5, 83, 14, 46, PALETTE.wallBase);
   fillPx(ctx, x + 3, 90, 2, 2, PALETTE.metalDark);
 
-  fillPx(ctx, x + 26, 12, 16, floorY - 12, PALETTE.ink);
-  fillPx(ctx, x + 27, 13, 14, floorY - 13, PALETTE.wallBright);
-  fillPx(ctx, x + 27, floorY - 6, 14, 6, PALETTE.walnutDeep);
+  fillPx(ctx, x + 24, 12, 16, floorY - 12, PALETTE.ink);
+  fillPx(ctx, x + 25, 13, 14, floorY - 13, PALETTE.wallBright);
+  fillPx(ctx, x + 25, floorY - 6, 14, 6, PALETTE.walnutDeep);
 }
 
 function drawTiger(
@@ -523,10 +523,37 @@ function drawGeometryDebugOverlay(
   ctx.restore();
 }
 
+/** Extend the wall and floor behind the canonical room when the viewport is wider or taller. */
+export function renderRoomScenery(ctx: CanvasRenderingContext2D, width: number, height: number, offsetX: number, offsetY: number, environment: AtmosphereFrame) {
+  const top = Math.min(0, offsetY);
+  const floor = offsetY + 168 - top;
+  ctx.save();
+  ctx.translate(0, top);
+  drawWallsAndWalnutFloor(ctx, width, height - top, floor, Math.max(0, Math.min(width, offsetX + 184)), offsetX);
+  const theme = environment.theme;
+  if (theme.sunbeamAlpha > 0) {
+    const beamTop = offsetY + 14 - top;
+    const beamBottom = height - top;
+    const length = (beamBottom - beamTop) / (225 - 14);
+    ctx.globalAlpha = theme.sunbeamAlpha;
+    ctx.fillStyle = theme.sunbeamColor;
+    ctx.beginPath();
+    ctx.moveTo(offsetX + 18, beamTop);
+    ctx.lineTo(offsetX + 170, beamTop);
+    ctx.lineTo(offsetX + 170 + 42 * length, beamBottom);
+    ctx.lineTo(offsetX + 18 + 12 * length, beamBottom);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.globalAlpha = theme.roomTintAlpha;
+  ctx.fillStyle = theme.roomTint;
+  ctx.fillRect(0, 0, width, height - top);
+  ctx.restore();
+}
+
 export function renderMemoryRoom(
   ctx: CanvasRenderingContext2D,
   options: {
-    isMobile: boolean;
     timeOfDay: TimeOfDay;
     environment: AtmosphereFrame;
     albums: AlbumVisualItem[];
@@ -539,7 +566,6 @@ export function renderMemoryRoom(
   }
 ): InteractiveHitbox[] {
   const {
-    isMobile,
     timeOfDay,
     environment,
     albums,
@@ -552,9 +578,9 @@ export function renderMemoryRoom(
   } = options;
   const theme = environment.theme;
   const hitboxes: InteractiveHitbox[] = [];
-  const geo = computeRoomGeometry(isMobile);
+  const geo = computeRoomGeometry();
 
-  if (!isMobile) {
+  {
     const { width: w, height: h, floorY } = geo;
     ctx.clearRect(0, 0, w, h);
 
@@ -623,75 +649,14 @@ export function renderMemoryRoom(
       fillPx(ctx, d.x, d.y, 1, 1, PALETTE.goldBright);
       ctx.restore();
     }
-  } else {
-    const { width: w, height: h, floorY } = geo;
-    ctx.clearRect(0, 0, w, h);
-
-    drawWallsAndWalnutFloor(ctx, w, h, floorY, 220);
-
-    drawGriddedWindow(ctx, 16, 14, 188, 56, environment, elapsedMs);
-
-    drawCreamShelfUnit(ctx, 18, 86, 52, 72, 0, albums, hoveredId, openingId, hitboxes);
-    drawCreamShelfUnit(ctx, 74, 86, 52, 72, 1, albums, hoveredId, openingId, hitboxes);
-
-    const fanFrame = getFrameIndex(
-      elapsedMs,
-      STANDING_FAN.frameDurationMs,
-      STANDING_FAN.frames.length
-    );
-    drawSprite(ctx, STANDING_FAN.frames[fanFrame], 154, 108);
-
-    drawWalnutDeskSetup(
-      ctx,
-      geo.desk.x,
-      geo.desk.y,
-      geo.desk.width,
-      geo.desk.floorAnchorY,
-      theme,
-      elapsedMs,
-      hoveredId,
-      hitboxes
-    );
-
-    const tigerBehindChair = getTigerRenderDepth(tiger) < geo.chair.depth;
-    if (tigerBehindChair) {
-      drawTiger(ctx, tiger, particles, hoveredId, elapsedMs, hitboxes);
-      drawChairRear(ctx, geo);
-      drawChairFront(ctx, geo);
-    } else {
-      drawChairRear(ctx, geo);
-      drawTiger(ctx, tiger, particles, hoveredId, elapsedMs, hitboxes);
-      drawChairFront(ctx, geo);
-    }
-
-    if (theme.sunbeamAlpha > 0) {
-      ctx.save();
-      ctx.globalAlpha = theme.sunbeamAlpha;
-      ctx.fillStyle = theme.sunbeamColor;
-      ctx.beginPath();
-      ctx.moveTo(16, 14);
-      ctx.lineTo(204, 14);
-      ctx.lineTo(212, 310);
-      ctx.lineTo(12, 310);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    for (const d of particles.dust) {
-      ctx.save();
-      ctx.globalAlpha = d.alpha * (timeOfDay === 'night' ? 0.3 : 0.85);
-      fillPx(ctx, (d.x % 180) + 16, (d.y % 220) + 40, 1, 1, PALETTE.goldBright);
-      ctx.restore();
-    }
   }
 
   if (theme.roomTintAlpha > 0) {
     ctx.save();
     ctx.globalAlpha = theme.roomTintAlpha;
     ctx.fillStyle = theme.roomTint;
-    const rw = isMobile ? MOBILE_SIZE.width : DESKTOP_SIZE.width;
-    const rh = isMobile ? MOBILE_SIZE.height : DESKTOP_SIZE.height;
+    const rw = DESKTOP_SIZE.width;
+    const rh = DESKTOP_SIZE.height;
     ctx.fillRect(0, 0, rw, rh);
     ctx.restore();
   }

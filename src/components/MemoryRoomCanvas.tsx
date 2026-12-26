@@ -7,8 +7,8 @@ import { createInitialParticles, spawnHearts, updateParticles } from '@/engine/p
 import {
   buildAlbumVisuals,
   DESKTOP_SIZE,
-  MOBILE_SIZE,
   renderMemoryRoom,
+  renderRoomScenery,
 } from '@/engine/roomScene';
 import {
   createInitialTigerState,
@@ -49,14 +49,20 @@ export function MemoryRoomCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hitboxesRef = useRef<InteractiveHitbox[]>([]);
   const particlesRef = useRef(createInitialParticles());
-  const tigerRef = useRef(createInitialTigerState(computeRoomGeometry(false)));
+  const tigerRef = useRef(createInitialTigerState(computeRoomGeometry()));
   const debugQueryHandledRef = useRef(false);
   const [showDebug, setShowDebug] = useState(
     () => process.env.NODE_ENV !== 'production' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1'
   );
 
-  const [isMobile, setIsMobile] = useState(false);
-  const [scale, setScale] = useState(3);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const sceneryRef = useRef<HTMLCanvasElement>(null);
+  const camera = useRef({ width: 0, height: 0, scale: 1, x: 0, y: 0, targetX: 0, focusX: 125 });
+  const drag = useRef<{ id: number; startX: number; targetX: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  const [following, setFollowing] = useState(false);
+  const followRef = useRef(false);
+  const [canPan, setCanPan] = useState(false);
   const [hoveredHitbox, setHoveredHitbox] = useState<InteractiveHitbox | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [reducedMotion, setReducedMotion] = useState(
@@ -69,33 +75,30 @@ export function MemoryRoomCanvas({
   const albumVisuals = useMemo(() => buildAlbumVisuals(albums), [albums]);
 
   useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
     const updateLayout = () => {
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const mobile = vw < 768;
-      setIsMobile((prev) => {
-        if (prev !== mobile) {
-          tigerRef.current = createInitialTigerState(computeRoomGeometry(mobile));
-        }
-        return mobile;
-      });
-
-      const base = mobile ? MOBILE_SIZE : DESKTOP_SIZE;
-      const maxW = vw - (mobile ? 16 : 32);
-      const maxH = vh - (mobile ? 88 : 72);
-      const intScale = Math.max(
-        1,
-        Math.floor(Math.min(maxW / base.width, maxH / base.height))
-      );
-      setScale(intScale);
+      const { width, height } = viewport.getBoundingClientRect();
+      if (!width || !height) return;
+      const c = camera.current;
+      const center = c.width && c.width < DESKTOP_SIZE.width * c.scale
+        ? (c.width / 2 - c.x) / c.scale : c.focusX;
+      const scale = width < height ? height / DESKTOP_SIZE.height
+        : Math.min(width / DESKTOP_SIZE.width, height / DESKTOP_SIZE.height);
+      const worldWidth = DESKTOP_SIZE.width * scale;
+      const x = worldWidth > width
+        ? Math.max(width - worldWidth, Math.min(0, width / 2 - center * scale))
+        : (width - worldWidth) / 2;
+      Object.assign(c, { width, height, scale, x, targetX: x, focusX: center, y: (height - DESKTOP_SIZE.height * scale) / 2 });
+      setCanPan(worldWidth > width + 1);
     };
-
+    const observer = new ResizeObserver(updateLayout);
+    observer.observe(viewport);
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onMotionChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
     motionQuery.addEventListener('change', onMotionChange);
 
     updateLayout();
-    window.addEventListener('resize', updateLayout);
     const onKeyDown = (e: KeyboardEvent) => {
       if (process.env.NODE_ENV === 'production') return;
       if (e.key === 'd' || e.key === 'D') {
@@ -110,11 +113,11 @@ export function MemoryRoomCanvas({
         '5': 'walk-behind-chair',
       };
       const action = actions[e.key];
-      if (action) triggerDebugTraversal(tigerRef.current, action, computeRoomGeometry(window.innerWidth < 768));
+      if (action) triggerDebugTraversal(tigerRef.current, action, computeRoomGeometry());
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      window.removeEventListener('resize', updateLayout);
+      observer.disconnect();
       window.removeEventListener('keydown', onKeyDown);
       motionQuery.removeEventListener('change', onMotionChange);
     };
@@ -122,7 +125,6 @@ export function MemoryRoomCanvas({
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'production' || debugQueryHandledRef.current) return;
-    if (isMobile !== (window.innerWidth < 768)) return;
     const params = new URLSearchParams(window.location.search);
     const action = params.get('action') as DebugTraversal | null;
     const validActions: DebugTraversal[] = [
@@ -135,24 +137,23 @@ export function MemoryRoomCanvas({
     if (action && validActions.includes(action)) {
       const progress = params.get('progress');
       if (progress === null) {
-        triggerDebugTraversal(tigerRef.current, action, computeRoomGeometry(isMobile));
+        triggerDebugTraversal(tigerRef.current, action, computeRoomGeometry());
       } else {
         setDebugTraversalSnapshot(
           tigerRef.current,
           action,
           Number.parseFloat(progress),
-          computeRoomGeometry(isMobile)
+          computeRoomGeometry()
         );
       }
     }
     debugQueryHandledRef.current = true;
-  }, [isMobile]);
+  }, []);
 
-  const baseSize = isMobile ? MOBILE_SIZE : DESKTOP_SIZE;
+  const baseSize = DESKTOP_SIZE;
   const elapsedMsRef = useRef(0);
   const atmosphereRef = useRef(new AtmosphereController());
   const renderStateRef = useRef({
-    isMobile,
     timeOfDay,
     hour,
     atmosphere,
@@ -166,7 +167,6 @@ export function MemoryRoomCanvas({
 
   useEffect(() => {
     renderStateRef.current = {
-      isMobile,
       timeOfDay,
       hour,
       atmosphere,
@@ -177,7 +177,7 @@ export function MemoryRoomCanvas({
       reducedMotion,
       showDebug,
     };
-  }, [isMobile, timeOfDay, hour, atmosphere, hidden, albumVisuals, hoveredHitbox, openingAlbumId, reducedMotion, showDebug]);
+  }, [timeOfDay, hour, atmosphere, hidden, albumVisuals, hoveredHitbox, openingAlbumId, reducedMotion, showDebug]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -196,17 +196,37 @@ export function MemoryRoomCanvas({
       if(state.hidden || document.hidden) { rafId=requestAnimationFrame(frame); return; }
       ctx.imageSmoothingEnabled = false;
 
-      const geo = computeRoomGeometry(state.isMobile);
+      const geo = computeRoomGeometry();
       const motionReduced=state.reducedMotion||state.atmosphere.reducedMotion;
       if (!motionReduced) {
         elapsedMsRef.current += dt;
-        updateParticles(particlesRef.current, dt, state.isMobile ? 184 : 158);
+        updateParticles(particlesRef.current, dt, 158);
         updateTigerState(tigerRef.current, dt, geo, {hour:state.hour,weather:state.atmosphere.weather});
       }
       const environment=atmosphereRef.current.update(state.hour,{...state.atmosphere,reducedMotion:motionReduced},dt,elapsedMsRef.current);
 
+      const c = camera.current;
+      if (followRef.current && c.width < DESKTOP_SIZE.width * c.scale) {
+        c.targetX = Math.max(c.width - DESKTOP_SIZE.width * c.scale, Math.min(0, c.width / 2 - tigerRef.current.worldX * c.scale));
+      }
+      c.x += (c.targetX - c.x) * (motionReduced ? 1 : Math.min(1, dt / 55));
+      canvas.style.width = `${DESKTOP_SIZE.width * c.scale}px`;
+      canvas.style.height = `${DESKTOP_SIZE.height * c.scale}px`;
+      canvas.style.left = `${c.x}px`;
+      canvas.style.top = `${c.y}px`;
+      const scenery = sceneryRef.current;
+      if (scenery && c.width && c.height && (c.width > DESKTOP_SIZE.width * c.scale + 1 || c.height > DESKTOP_SIZE.height * c.scale + 1)) {
+        const w = Math.ceil(c.width / c.scale);
+        const h = Math.ceil(c.height / c.scale);
+        scenery.style.width = `${w * c.scale}px`;
+        scenery.style.height = `${h * c.scale}px`;
+        if (scenery.width !== w) scenery.width = w;
+        if (scenery.height !== h) scenery.height = h;
+        const background = scenery.getContext('2d');
+        if (background) renderRoomScenery(background, w, h, Math.round(c.x / c.scale), Math.round(c.y / c.scale), environment);
+      }
+
       hitboxesRef.current = renderMemoryRoom(ctx, {
-        isMobile: state.isMobile,
         timeOfDay: state.timeOfDay,
         environment,
         albums: state.albumVisuals,
@@ -249,6 +269,18 @@ export function MemoryRoomCanvas({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (drag.current?.id === e.pointerId) {
+      const delta = e.clientX - drag.current.startX;
+      if (Math.abs(delta) > 6) drag.current.moved = true;
+      if (drag.current.moved) {
+        const c = camera.current;
+        c.targetX = Math.max(c.width - DESKTOP_SIZE.width * c.scale, Math.min(0, drag.current.targetX + delta));
+        followRef.current = false;
+        setFollowing(false);
+        handlePointerLeave();
+        return;
+      }
+    }
     const coords = getCanvasCoords(e.clientX, e.clientY);
     if (!coords) return;
     const hit = findHitboxAt(coords.x, coords.y);
@@ -269,8 +301,8 @@ export function MemoryRoomCanvas({
     setTooltipPos(null);
   };
 
-  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const coords = getCanvasCoords(e.clientX, e.clientY);
+  const activateAt = (clientX: number, clientY: number) => {
+    const coords = getCanvasCoords(clientX, clientY);
     if (!coords) return;
     const hit = findHitboxAt(coords.x, coords.y);
     if (!hit) return;
@@ -292,6 +324,7 @@ export function MemoryRoomCanvas({
       }
     } else if (hit.kind === 'cat') {
       triggerTigerPet(tigerRef.current);
+      if (canPan) { followRef.current = true; setFollowing(true); }
       const paw = getTigerProjectedPaw(tigerRef.current);
       spawnHearts(particlesRef.current, paw.x - 3, paw.y - 22);
       if (onInspectObject) {
@@ -309,7 +342,7 @@ export function MemoryRoomCanvas({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const monitor = computeRoomGeometry(isMobile).monitor;
+    const monitor = computeRoomGeometry().monitor;
     setHoveredHitbox(null);
     setTooltipPos(null);
     onUseComputer?.(new DOMRect(
@@ -321,25 +354,50 @@ export function MemoryRoomCanvas({
   };
 
   return (
-    <div className="relative flex items-center justify-center">
-      <div className="pixel-box relative overflow-hidden bg-[#211B1A]">
+    <div ref={viewportRef} className="room-viewport">
+      <canvas ref={sceneryRef} className="room-scenery pixel-canvas" aria-hidden="true" />
+      <div className="absolute inset-0 overflow-hidden">
         <canvas
           ref={canvasRef}
           width={baseSize.width}
           height={baseSize.height}
+          onPointerDown={(e) => {
+            suppressClick.current = false;
+            if (!canPan || !e.isPrimary || e.button !== 0) return;
+            drag.current = { id: e.pointerId, startX: e.clientX, targetX: camera.current.targetX, moved: false };
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerUp={(e) => {
+            const moved = drag.current?.id === e.pointerId && drag.current.moved;
+            drag.current = null;
+            if (e.pointerType === "touch" && e.isPrimary) {
+              suppressClick.current = true;
+              if (!moved) activateAt(e.clientX, e.clientY);
+            } else {
+              suppressClick.current = moved;
+            }
+          }}
+          onPointerCancel={() => { drag.current = null; suppressClick.current = true; }}
           onPointerMove={handlePointerMove}
           onPointerLeave={handlePointerLeave}
-          onClick={handleClick}
-          style={{
-            width: `${baseSize.width * scale}px`,
-            height: `${baseSize.height * scale}px`,
+          onClick={(e) => {
+            if (suppressClick.current) { suppressClick.current = false; return; }
+            activateAt(e.clientX, e.clientY);
           }}
-          className={`pixel-canvas block select-none ${
+          style={{ touchAction: canPan ? "pan-y pinch-zoom" : "auto" }}
+          className={`pixel-canvas absolute block select-none max-w-none ${
             hoveredHitbox ? 'cursor-pointer' : 'cursor-default'
           }`}
           aria-label="Little Memories interactive pixel-art bedroom with Tiger"
           tabIndex={0}
           onKeyDown={(event) => {
+            if (canPan && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+              event.preventDefault();
+              const c = camera.current;
+              c.targetX = Math.max(c.width - DESKTOP_SIZE.width * c.scale, Math.min(0, c.targetX + (event.key === 'ArrowLeft' ? 100 : -100)));
+              followRef.current = false;
+              setFollowing(false);
+            }
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
               openComputer();
@@ -348,6 +406,7 @@ export function MemoryRoomCanvas({
         />
       </div>
 
+      {canPan && <button className="room-pan-hint" onClick={() => { followRef.current = !followRef.current; setFollowing(followRef.current); }}>{following ? "Stop following Tiger" : "Swipe to explore | Follow Tiger"}</button>}
       <PixelTooltip hitbox={hoveredHitbox} position={tooltipPos} />
     </div>
   );

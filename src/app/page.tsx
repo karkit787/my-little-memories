@@ -37,7 +37,7 @@ function Bedroom(){
   const openApp=(id:AppId)=>{
     const canvas=document.querySelector<HTMLCanvasElement>('canvas[aria-label="Little Memories interactive pixel-art bedroom with Tiger"]');
     if(!canvas)return;
-    const rect=canvas.getBoundingClientRect(),monitor=computeRoomGeometry(canvas.width===220).monitor;
+    const rect=canvas.getBoundingClientRect(),monitor=computeRoomGeometry().monitor;
     setComputerOrigin(new DOMRect(rect.left+(monitor.x+2)*rect.width/canvas.width,rect.top+(monitor.y+2)*rect.height/canvas.height,(monitor.width-4)*rect.width/canvas.width,(monitor.height-5)*rect.height/canvas.height));
     setAppRequest(prev=>({id,seq:(prev?.seq||0)+1}));setComputerOpen(true);
   };
@@ -55,19 +55,19 @@ function Bedroom(){
   };
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#261A16] px-2 py-3 sm:px-4">
+    <main className="bedroom-shell">
       {/* Subtle top HUD */}
-      <header className="z-20 mb-2.5 flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-1">
+      <header className="room-toolbar">
         <div className="flex items-center gap-3">
           <h1 className="font-pixel text-base sm:text-lg font-bold tracking-wide text-[#F7EFE2]">
             Little Memories
           </h1>
-          <span className="hidden font-pixel text-xs text-[#D4BEAA] sm:inline">
+          <span className="room-interaction-hint font-pixel text-xs text-[#D4BEAA]">
             · Click an album on the shelves or pet Tiger
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="room-controls">
           <button
             type="button"
             onClick={() => setShowShelfIndex((v) => !v)}
@@ -75,13 +75,14 @@ function Bedroom(){
           >
             {showShelfIndex ? 'Hide Index' : 'Albums'}
           </button>
-          <TimeToggle
+          <div className="room-time-desktop"><TimeToggle mode={clock.mode==='real'?'auto':effectiveTime} activeTime={effectiveTime} onChange={changeTime}/></div>
+          <details className="room-time"><summary>Time</summary><TimeToggle
             mode={clock.mode==='real'?'auto':effectiveTime}
             activeTime={effectiveTime}
             onChange={changeTime}
-          />
+          /></details>
           <button className="pixel-box-sm bg-[#F7EFE2] px-2 py-1 font-pixel text-xs" onClick={()=>openApp('atmosphere')}>Weather</button>
-          <button className="pixel-box-sm bg-[#F7EFE2] px-2 py-1 font-pixel text-xs" onClick={()=>openApp('clock')}>{clockParts(now,clock.timezone).time}</button>
+          <button className="pixel-box-sm bg-[#F7EFE2] min-w-[60px] px-2 py-1 font-pixel text-xs font-bold tabular-nums" onClick={()=>openApp('clock')}>{clockParts(now,clock.timezone).time}</button>
         </div>
       </header>
 
@@ -94,7 +95,7 @@ function Bedroom(){
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.16 }}
             aria-label="Album shelf index"
-            className="pixel-box-sm z-20 mb-3 flex w-full max-w-5xl flex-wrap items-center gap-2 bg-[#F7EFE2] px-3 py-2"
+            className="room-shelf-index pixel-box-sm flex flex-wrap items-center gap-2 bg-[#F7EFE2] px-3 py-2"
           >
             {MOCK_ALBUMS.map((album) => (
               <button
@@ -145,7 +146,7 @@ function Bedroom(){
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
-            className="pixel-box-sm fixed bottom-4 z-30 flex items-center gap-3 bg-[#F7EFE2] px-3.5 py-2"
+            className="room-note pixel-box-sm fixed z-30 flex items-center gap-3 bg-[#F7EFE2] px-3.5 py-2"
           >
             <div>
               <p className="font-pixel text-xs font-semibold text-[#261A16]">

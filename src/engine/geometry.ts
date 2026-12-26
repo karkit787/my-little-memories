@@ -12,7 +12,6 @@ export interface LandingRegion extends RectBounds {
 }
 
 export interface RoomGeometry {
-  isMobile: boolean;
   width: number;
   height: number;
   floorY: number;
@@ -68,17 +67,17 @@ export function projectWorldPoint(point: {
  * Single source of truth for furniture, occlusion, and Tiger's navigable geometry.
  * Depth grows towards the camera; elevation raises a point without changing depth.
  */
-export function computeRoomGeometry(isMobile: boolean): RoomGeometry {
-  const width = isMobile ? 220 : 400;
-  const height = isMobile ? 340 : 225;
-  const floorY = isMobile ? 256 : 168;
+export function computeRoomGeometry(): RoomGeometry {
+  const width = 400;
+  const height = 225;
+  const floorY = 168;
 
-  const deskX = isMobile ? 54 : 192;
-  const deskY = isMobile ? 206 : 118;
+  const deskX = 192;
+  const deskY = 118;
   const deskW = 158;
-  const deskFloorAnchorY = isMobile ? 256 : 168;
+  const deskFloorAnchorY = 168;
   const desktopSurfaceY = deskY + 2;
-  const desktopDepth = isMobile ? 247 : 159;
+  const desktopDepth = 159;
   const desktopElevation = desktopDepth - desktopSurfaceY;
 
   const shelfX = deskX + 26;
@@ -92,8 +91,8 @@ export function computeRoomGeometry(isMobile: boolean): RoomGeometry {
   const monitorMidY = Math.round(monY + monH / 2);
 
   // The chair is anchored at its casters; every other dimension is derived upward.
-  const chairCenterX = isMobile ? 112 : 240;
-  const chairFloorY = isMobile ? 276 : 182;
+  const chairCenterX = 240;
+  const chairFloorY = 182;
   const targetHeadrestY = monitorMidY;
   const targetHeight = chairFloorY - targetHeadrestY;
   const seatY = desktopSurfaceY + 22;
@@ -179,7 +178,6 @@ export function computeRoomGeometry(isMobile: boolean): RoomGeometry {
   ];
 
   return {
-    isMobile,
     width,
     height,
     floorY,

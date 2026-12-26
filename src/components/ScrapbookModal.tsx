@@ -24,10 +24,12 @@ export function ScrapbookModal({
   const [isMobile, setIsMobile] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
-  useEffect(() => {
+  const [previousAlbumId, setPreviousAlbumId] = useState(album?.id);
+  if (previousAlbumId !== album?.id) {
+    setPreviousAlbumId(album?.id);
     setPageIndex(0);
     setLightboxPhoto(null);
-  }, [album?.id]);
+  }
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768);
@@ -65,6 +67,7 @@ export function ScrapbookModal({
   }, [album, isMobile]);
 
   const totalPages = spreads.length;
+  if (totalPages > 0 && pageIndex >= totalPages) setPageIndex(totalPages - 1);
 
   const goPrev = () => {
     if (pageIndex <= 0) return;
@@ -118,7 +121,7 @@ export function ScrapbookModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.24 }}
-            className="fixed inset-0 z-40 flex items-center justify-center bg-[#261A16]/72 p-3 sm:p-6"
+            className="scrapbook-backdrop fixed inset-0 z-40 flex items-center justify-center bg-[#261A16]/72 p-3 sm:p-6"
             onClick={onClose}
           >
             {/* Outer bound book cover */}
@@ -163,7 +166,7 @@ export function ScrapbookModal({
                 if (dx < -48) goNext();
               }}
               style={{ backgroundColor: album.coverColor }}
-              className="pixel-box relative flex max-h-[90vh] w-full max-w-4xl flex-col p-2.5 sm:p-4"
+              className="scrapbook-book pixel-box relative flex w-full max-w-4xl flex-col p-2.5 sm:p-4"
               role="dialog"
               aria-modal="true"
               aria-label={`${album.title} photo album`}
@@ -190,7 +193,7 @@ export function ScrapbookModal({
               </div>
 
               {/* Scrapbook Paper Spread */}
-              <div className="scrapbook-paper relative min-h-[360px] flex-1 overflow-y-auto border-2 border-[#261A16] p-4 sm:p-7">
+              <div className="scrapbook-paper relative min-h-0 flex-1 overflow-y-auto border-2 border-[#261A16] p-4 sm:p-7">
                 {/* Center spine crease on desktop */}
                 {!isMobile && (
                   <div

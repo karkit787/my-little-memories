@@ -37,7 +37,7 @@ export function TigerOS({ open, origin, onExit, onAlbum, request }: { open: bool
   const [recent, setRecent] = useState<AppId[]>([]);
   const {clock,now}=useEnvironment();
   const [visible, setVisible] = useState(open);
-  const [viewport, setViewport] = useState(() => ({ w: typeof window === 'undefined' ? 1 : innerWidth, h: typeof window === 'undefined' ? 1 : Math.max(1, innerHeight - TASKBAR) }));
+  const [viewport, setViewport] = useState(() => ({ w: typeof window === 'undefined' ? 1 : innerWidth, h: typeof window === 'undefined' ? 1 : Math.max(1, innerHeight - TASKBAR), taskbarHeight: TASKBAR }));
   const desktop = useRef<HTMLDivElement>(null);
   const z = useRef(1);
   useEffect(() => {
@@ -45,13 +45,16 @@ export function TigerOS({ open, origin, onExit, onAlbum, request }: { open: bool
   }, [open]);
   useEffect(() => {
     const resize = () => {
-      const w = innerWidth, h = Math.max(1, innerHeight - TASKBAR);
-      setViewport({ w, h });
+      const w = desktop.current?.clientWidth || innerWidth;
+      const taskbar = desktop.current?.querySelector<HTMLElement>(".tos-taskbar");
+      const h = Math.max(1, (desktop.current?.clientHeight || innerHeight) - (taskbar?.offsetHeight || TASKBAR));
+      setViewport({ w, h, taskbarHeight: taskbar?.offsetHeight || TASKBAR });
       setWindows(prev => prev.map(item => fit(item, w, h)));
     };
     resize();
-    window.addEventListener('resize', resize);
-    return () => { window.removeEventListener('resize', resize); };
+    const observer = new ResizeObserver(resize);
+    if (desktop.current) observer.observe(desktop.current);
+    return () => observer.disconnect();
   }, []);
   const launch = (id: AppId) => {
     const layer = ++z.current;
@@ -59,7 +62,7 @@ export function TigerOS({ open, origin, onExit, onAlbum, request }: { open: bool
       const existing = prev.find(w => w.id === id);
       if (existing) return prev.map(w => w.id === id ? { ...w, z: layer, minimized: false, closed: false } : w);
       const app = APPS[id];
-      return [...prev, fit({ id, x: Math.max(0, (viewport.w - app.width)/2 + prev.length*18), y: Math.max(0, (viewport.h-app.height)/2), w: app.width, h: app.height, z: layer, minimized: false, maximized: viewport.w < 650, closed: false }, viewport.w, viewport.h)];
+      return [...prev, fit({ id, x: Math.max(0, (viewport.w - app.width)/2 + prev.length*18), y: Math.max(0, (viewport.h-app.height)/2), w: app.width, h: app.height, z: layer, minimized: false, maximized: false, closed: false }, viewport.w, viewport.h)];
     });
     setRecent(prev => [id, ...prev.filter(item => item !== id)].slice(0, 4));
     setMenu(false);
@@ -75,7 +78,7 @@ export function TigerOS({ open, origin, onExit, onAlbum, request }: { open: bool
   const exit = () => { setMenu(false); onExit(); };
   const active = windows.filter(w => !w.closed && !w.minimized).sort((a,b) => b.z-a.z)[0]?.id;
   const gesture = (e: PointerEvent<HTMLElement>, win: WindowState, resize: boolean) => {
-    if (win.maximized || e.button !== 0) return;
+    if (viewport.w < 650 || viewport.h < 420 || win.maximized || e.button !== 0) return;
     e.preventDefault();
     const target = e.currentTarget, startX = e.clientX, startY = e.clientY;
     target.setPointerCapture(e.pointerId);
@@ -88,7 +91,7 @@ export function TigerOS({ open, origin, onExit, onAlbum, request }: { open: bool
     target.addEventListener('pointermove', move);
     target.addEventListener('lostpointercapture', end);
   };
-  const screenW = Math.max(1, viewport.w), screenH = viewport.h + TASKBAR;
+  const screenW = Math.max(1, viewport.w), screenH = viewport.h + viewport.taskbarHeight;
   const collapsed = { x: origin.left, y: origin.top, scaleX: origin.width/screenW, scaleY: origin.height/screenH, opacity: 0.85 };
   return <motion.div ref={desktop} className="tos" role="region" aria-label="TigerOS desktop" tabIndex={-1}
     initial={collapsed} animate={open ? { x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 1 } : collapsed}
@@ -115,7 +118,7 @@ export function TigerOS({ open, origin, onExit, onAlbum, request }: { open: bool
     </div>
     <div className="tos-desktop-mark"><b>TigerOS</b><span>Little Memories · Personal edition</span></div>
     {windows.map(win => <section key={win.id} className={`tos-window ${active === win.id ? 'active' : ''}`} aria-label={APPS[win.id].title}
-      onPointerDown={() => focus(win.id)} style={{ display: win.closed || win.minimized ? 'none' : 'flex', zIndex: win.z, left: win.maximized ? 0 : win.x, top: win.maximized ? 0 : win.y, width: win.maximized ? viewport.w : win.w, height: win.maximized ? viewport.h : win.h }}>
+      onPointerDown={() => focus(win.id)} style={{ display: win.closed || win.minimized ? 'none' : 'flex', zIndex: win.z, left: (viewport.w < 650 || viewport.h < 420 || win.maximized) ? 0 : win.x, top: (viewport.w < 650 || viewport.h < 420 || win.maximized) ? 0 : win.y, width: (viewport.w < 650 || viewport.h < 420 || win.maximized) ? viewport.w : win.w, height: (viewport.w < 650 || viewport.h < 420 || win.maximized) ? viewport.h : win.h }}>
       <header className="tos-titlebar" onPointerDown={e => gesture(e, win, false)} onDoubleClick={() => change(win.id, { maximized: !win.maximized })}>
         <PixelIcon name={win.id} size={20}/><strong>{APPS[win.id].title}</strong><div className="tos-window-controls" onPointerDown={e => e.stopPropagation()}>
           <button aria-label="Minimize" onClick={() => change(win.id, { minimized: true })}>_</button>

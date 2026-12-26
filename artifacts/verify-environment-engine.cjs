@@ -7,8 +7,8 @@ const {computeRoomGeometry}=require('../src/engine/geometry.ts');
 const {createInitialTigerState,triggerDebugTraversal,updateTigerState,getTigerRenderDepth}=require('../src/engine/tigerFsm.ts');
 const {AtmosphereController,DEFAULT_ATMOSPHERE}=require('../src/engine/atmosphere.ts');
 const {resolveLocalMood}=require('../src/engine/localMusicMood.ts');
-for(const mobile of [false,true]){
-  const geo=computeRoomGeometry(mobile);
+{
+  const geo=computeRoomGeometry();
   for(const [action,target] of [['floor-to-chair','chairSeat'],['chair-to-desktop','desktop'],['desktop-to-chair','chairSeat'],['chair-to-floor','floor']]){
     const state=createInitialTigerState(geo);
     triggerDebugTraversal(state,action,geo);
@@ -22,8 +22,19 @@ for(const mobile of [false,true]){
       if(wasJumping&&state.behavior==='landing')break;
     }
     assert(wasJumping);assert.equal(state.surface,target);assert.equal(state.jumpElevation,0);
-    console.log('PASS',mobile?'mobile':'desktop',action);
+    console.log('PASS','shared world',action);
   }
+  const walking=createInitialTigerState(geo);
+  triggerDebugTraversal(walking,'walk-behind-chair',geo);
+  const startX=walking.worldX;
+  assert.equal(walking.behavior,'walking');
+  for(let time=0;time<1000;time+=10){
+    updateTigerState(walking,10,geo,{hour:12,weather:'Clear'});
+    if(walking.behavior!=='walking')break;
+    assert(getTigerRenderDepth(walking)<geo.chair.depth);
+  }
+  assert.notEqual(walking.worldX,startX);
+  console.log('PASS shared world walking behind chair and depth ordering');
 }
 const controller=new AtmosphereController();
 const clear={...DEFAULT_ATMOSPHERE,weather:'Clear',intensity:1,transition:5};

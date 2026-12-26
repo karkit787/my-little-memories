@@ -1,4 +1,4 @@
-.tos{position:fixed;inset:0;z-index:35;transform-origin:top left;overflow:hidden;background:#a1b78a;color:#43352a;font:14px var(--font-pixel),monospace;isolation:isolate}
+.tos{position:fixed;inset:0;z-index:35;transform-origin:top left;overflow:hidden;background:#a1b78a;color:#43352a;font:var(--pixel-ui-body) var(--pixel-ui-family);isolation:isolate}
 .tos *{box-sizing:border-box}
 .tos:focus{outline:none}
 .tos-screen-glow{position:absolute;inset:0;z-index:100002;pointer-events:none;background:#d9e8ca;box-shadow:inset 0 0 50px #fff8dc}
@@ -136,6 +136,18 @@
 .bedroom-music{display:flex;align-items:center;justify-content:center;gap:6px;max-width:calc(100vw - 16px);margin-top:10px;color:#f7efe2;font:12px var(--font-pixel),monospace;flex-wrap:wrap}
 .bedroom-music button{display:flex;align-items:center;gap:3px;color:#49362a;background:#f7efe2;padding:3px 6px;border:2px solid;border-color:#fff8e6 #8a7157 #8a7157 #fff8e6;cursor:pointer}
 .bedroom-track{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tos .tos-desktop-icons button,.tos .tos-desktop-mark,.tos .tt-play{text-shadow:none}
+.tos small,.tos .tt-meta,.tos .tt-duration,.tos .tt-demo,.tos .tt-sidebar p,.tos .tt-sidebar input,.tos .tn-status,.tos .sp-status,.tos .sp-small,.tos .sp-account small,.tos .sp-row small,.tos .tt-logo small{font-size:var(--pixel-ui-small)}
+.tos .env-clock strong{font-size:36px;font-weight:700;line-height:1.2}
+.tos .tos-tray time,.tos .tt-duration,.tos .tf-seek span{font-weight:700}
+.tos .tos-tray time,.tos .tf-seek span{min-inline-size:4em;text-align:center}
+.tos .env-clock span{font-weight:700}
+.tos .tos-desktop-mark b{letter-spacing:0}
+.tos .tf-seek span{white-space:nowrap}
+.tos .tf-seek input{min-width:50px}
+.tos .sp-row-title,.tos .tt-video-title{overflow-wrap:anywhere}
+.tos-tasks button{flex-shrink:0}
+@media(max-width:650px){.tos-tasks button{max-width:128px}.tos-tasks button svg,.tos-start canvas{flex-shrink:0}}
 .tf-source-tabs{display:flex;gap:4px;border-bottom:2px solid #a58f70;padding-bottom:4px}
 .tf-source-tabs button{flex:1;font-weight:bold}
 .sp-panel{display:flex;flex-direction:column;gap:12px}
@@ -182,3 +194,26 @@
 .tos-taskbar .sp-compact-info{max-width:170px}
 @media(max-width:650px){.tos-taskbar .sp-compact{max-width:55%}.tos-taskbar .sp-compact-info{max-width:75px}.tos-taskbar .sp-compact button[aria-label="Open Tigerfy"]{display:none}.sp-account button{font-size:11px}.sp-now{gap:8px}.sp-now .sp-artwork{width:72px!important;height:72px!important}.bedroom-music .sp-compact-info{max-width:140px}}
 @media(max-width:650px){.tos-desktop-icons{grid-auto-columns:90px;gap:5px}.tf-art{min-width:72px}.tf-art svg{width:64px;height:64px}.tf-header h1{font-size:26px}.env-settings label{gap:6px}}
+
+.tos { height: 100dvh; inset: 0 0 auto; }
+@media (max-width: 650px) {
+  .tos-window { border-width: 2px; }
+  .tos-titlebar { min-height: 42px; padding-top: max(3px, env(safe-area-inset-top)); cursor: default; }
+  .tos-window-controls button { width: 36px; height: 32px; }
+  .tos-window-controls button:nth-child(2), .tos-resize { display: none; }
+  .tos-desktop-icons { max-height: calc(100% - 60px); grid-auto-flow: column; grid-template-rows: repeat(4,minmax(0,auto)); overflow: auto; width: calc(100% - 16px); }
+  .tos-taskbar .sp-compact { display: none; }
+}
+
+.tos-taskbar { height: calc(46px + env(safe-area-inset-bottom)); padding-bottom: calc(4px + env(safe-area-inset-bottom)); padding-left: max(7px, env(safe-area-inset-left)); padding-right: max(7px, env(safe-area-inset-right)); }
+.tos-start-menu { bottom: calc(46px + env(safe-area-inset-bottom)); max-height: calc(100% - 46px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); overflow: auto; }
+@media (max-height: 470px) {
+  .tos-desktop-icons { width: calc(100% - 16px); grid-auto-flow: column; grid-template-rows: repeat(2,minmax(0,auto)); grid-auto-columns: 100px; max-height: calc(100% - 60px); overflow: auto; }
+  .tos-window-controls button:nth-child(2), .tos-resize { display: none; }
+}
+
+@media (max-width: 650px), (max-height: 470px) {
+  .tos-titlebar { padding-top: max(3px, env(safe-area-inset-top)); padding-left: max(5px, env(safe-area-inset-left)); padding-right: max(5px, env(safe-area-inset-right)); }
+  .tos-window-body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .tos-desktop-icons { top: max(12px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); }
+}

@@ -44,7 +44,7 @@ function chooseDesktopLandingX(geo: RoomGeometry, fromX: number, facingRight = t
 /** Derive the Floor <-> Chair <-> Desktop graph from corrected furniture geometry. */
 export function buildNavGraph(geo: RoomGeometry, facingRight = true): NavGraph {
   const floorTakeoff: WorldPoint = {
-    x: geo.isMobile ? geo.chair.centerX + 32 : geo.chair.centerX - 34,
+    x: geo.chair.centerX - 34,
     depth: geo.chair.floorY + 5,
     elevation: 0,
   };
@@ -60,9 +60,7 @@ export function buildNavGraph(geo: RoomGeometry, facingRight = true): NavGraph {
     elevation: geo.desk.surfaceElevation,
   };
 
-  const floorBounds: RectBounds = geo.isMobile
-    ? { x: 24, y: geo.floorY + 6, width: 170, height: 46 }
-    : { x: 36, y: geo.floorY + 6, width: 290, height: 36 };
+  const floorBounds: RectBounds = { x: 36, y: geo.floorY + 6, width: 290, height: 36 };
   const chairBounds: RectBounds = {
     x: geo.chair.seatBounds.x + 7,
     y: chairPoint.depth - chairPoint.elevation,
