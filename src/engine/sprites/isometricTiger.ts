@@ -346,20 +346,41 @@ const CROUCH_BODY=[
   '....dmmmtttcccccccc....',
 ];
 
+// The upper cream fur follows the convex abdomen, with the back flattened
+// along the support. The neck continues into the head at the right shoulder.
 const ROLLED_BODY=[
-  '.......llllllll........',
-  '.....llllttttllll......',
-  '...mllttccccccttllmm...',
-  '..mmllttccwwcccttllmm..',
-  '.mmllttccwwwwcccttllmm.',
-  'mmmllttccwwwwwccctllmmm',
-  'mmmllttccwwwwwccctllmmm',
-  'dmmllttccwwwwwccctllmmd',
-  'dmmmllttccwwwccctllmmmd',
-  '.dmmmllttcccccttllmmmd.',
-  '..ddmmmllttttllmmmdd...',
-  '...ddmmmmmmmmmmmmdd....',
-  '.....mmmmmmmmmmmmm.....',
+  '.......ttccccccctt.....',
+  '.....ttccwwwwwcccctt...',
+  '...mttccwwwwwwwccccttl.',
+  '..mmttccwwwwwwwccccttll',
+  '.mmlttccwwwwwwccccttlll',
+  'mmmlttcccwwwwccccttlllm',
+  'mmmlttcccccccccttllmmmm',
+  'dmmlttcccccccttllmmmmmm',
+  'dmmmllttttttllmmmmmmmdl',
+  '.dmmmdllmllmmmmmmmmdd..',
+  '..ddmmmmmmmmmmmmmmdd...',
+  '...dddmmmmmmmmmmdd.....',
+  '.....dddddddddd........',
+];
+
+// A reclined three-quarter face with the chin toward the chest, cheeks
+// facing the camera and the crown and ears on the supporting side.
+const RECLINED_FACE=[
+  '....ttcccccc.......',
+  '..ttcccccccccl.....',
+  '.tcccwwccwwcccl....',
+  '.lccwwcncwwwcccl...',
+  '.lccwwckcwwccctl...',
+  '.llttccccccctttll..',
+  '.llkegktttkegklll..',
+  '..lkegklltkegklll..',
+  '..lltdllllldllllm..',
+  '..mlltdlltdlllmmm..',
+  '...mmlltdlltdmmmd..',
+  '.....ldlmmmdldl....',
+  '.....ldl.....ldl...',
+  '......l.......l....',
 ];
 
 function sleeping(phase:number){
@@ -448,14 +469,20 @@ function grooming(phase:number){
 
 function bellyUp(phase:number){
   const figure=new Figure();
-  curledTail(figure,phase===1?1:0);
-  leg(figure,[joint(13,22,2.5,2.4),joint(12,18,2.1,2),joint(15,17+phase,2.1,1.2)],true);
-  leg(figure,[joint(27,22,2.3,2.4),joint(28,18,1.8,2),joint(26,16+phase,2,1.2)],true);
-  figure.paint(ROLLED_BODY,8,16);
-  figure.ellipse(20,24,5.6,3.3,'w');
-  leg(figure,[joint(13,26,3.1,2.9),joint(10,23,2.4,2.1),joint(13,20+phase,2.2,1.3)],false);
-  leg(figure,[joint(26,25,2.7,2.6),joint(23,22,2.2,2),joint(24,20-phase,2.1,1.3)],false);
-  head(figure,'quarter',23,18,phase===2);
+  const flex=phase===1?1:0;
+  // The tail lies alongside the rump, following the floor plane.
+  tail(figure,[joint(12,27,2.2,1.9),joint(8,28,2.1,1.7),joint(4,27.5,1.8,1.5),joint(3,25.5,1.5,1.4),joint(5,24.5,1.4,1.1)]);
+  // Far paws emerge behind the abdomen and chest, relaxed away from the body.
+  leg(figure,[joint(12,23,2.8,2.5),joint(11,19,2.2,1.9),joint(13,17-flex,2,1.25)],true);
+  leg(figure,[joint(25,22,2.7,2.5),joint(26,18,1.9,1.8),joint(24,17,2,1.2)],true);
+  figure.paint(ROLLED_BODY,7,18);
+  figure.ellipse(18,22,4.9+flex*.5,2.8,'w');
+  // A broad neck overlaps both chest and cheek, in the same rolled orientation.
+  figure.ellipse(28,24,3.7,4.1,'t');
+  figure.paint(RECLINED_FACE.map((row,i)=>phase===2&&(i===6||i===7)?row.replace(/[eg]/g,'d'):row),22,17,.12);
+  // Near haunch and shoulder curve back into loosely curled, rounded feet.
+  leg(figure,[joint(12,25,3.5,3),joint(9,23,2.5,2.2),joint(8,21+flex,2.1,1.4)],false);
+  leg(figure,[joint(24,25,2.7,2.7),joint(23,22,2,2),joint(21,20-flex,2.1,1.35)],false);
   return figure.finish();
 }
 
