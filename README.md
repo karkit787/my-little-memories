@@ -53,7 +53,15 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Google Drive libraries
 
-Set DRIVE_CLIENT_ID, DRIVE_CLIENT_SECRET, DRIVE_REFRESH_TOKEN, DRIVE_IMAGE_FOLDER_ID, DRIVE_VIDEO_FOLDER_ID and MEDIA_ACCESS_PASSWORD in .env.local and the Vercel project environment. Use a refresh token granted drive.readonly access. Images contains immediate album folders; Videos contains videos and optional category folders. Open Albums or TigerTube to browse the configured library. The shared password unlocks configuration diagnostics. Refresh library reconciles Drive; the shared index updates through change notifications and periodic reconciliation. Albums beyond six appear on additional shelf pages. See TIGEROS.md for details.
+Set DRIVE_CLIENT_ID, DRIVE_CLIENT_SECRET, DRIVE_REFRESH_TOKEN, DRIVE_IMAGE_FOLDER_ID, DRIVE_VIDEO_FOLDER_ID and MEDIA_ACCESS_PASSWORD in .env.local and the Vercel project environment. Use a refresh token granted drive.readonly access. Images contains top-level album folders, each of which can contain photos and nested chapter folders at any depth. Videos contains videos and optional category folders. Open Albums or TigerTube to browse the configured library. The shared password unlocks configuration diagnostics. Refresh library reconciles Drive; the shared index updates through change notifications and periodic reconciliation. Albums beyond six appear on additional shelf pages. See TIGEROS.md for details.
+
+### Manage your scrapbook in Google Drive
+
+- Create a folder directly inside Images to add a physical book. Create folders inside that book to add chapters, including further nested chapters.
+- Select a photo or folder in Drive, open File information > Details, and edit its Description. Photo descriptions become captions and folder descriptions become album introductions. Blank photo descriptions hide the caption. Line breaks, Chinese text and emojis are supported.
+- Upload, rename, move or delete folders and photographs in Drive. Books and chapters retain their folder IDs when renamed or moved. Direct photographs appear on the current album's pages, and chapter cards show recursive photo counts.
+- Covers use the first available thumbnail in capture-date and file-ID order, preferring direct photographs and then child albums in folder-ID order. A decorative cover appears when thumbnails are unavailable.
+- Photo dates use capture metadata when present, then the Drive creation date. Refresh library requests an immediate reconciliation. Automatic updates use the existing change feed and periodic refresh.
 
 ## Google Drive synchronisation
 

@@ -14,15 +14,36 @@ interface ScrapbookModalProps {
 }
 
 export function ScrapbookModal({
-  album,
+  album: rootAlbum,
   originRect,
   onClose,
 }: ScrapbookModalProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [previousRootId, setPreviousRootId] = useState(rootAlbum?.id);
+  if (previousRootId !== rootAlbum?.id) {
+    setPreviousRootId(rootAlbum?.id);
+    setSelectedId(null);
+  }
+
+  function findPath(current: Album, id: string): Album[] {
+    if (current.id === id) return [current];
+    for (const child of current.children || []) {
+      const path = findPath(child, id);
+      if (path.length) return [current, ...path];
+    }
+    return [];
+  }
+
+  const path = rootAlbum ? findPath(rootAlbum, selectedId || rootAlbum.id) : [];
+  const breadcrumbs = path.length ? path : rootAlbum ? [rootAlbum] : [];
+  const album = breadcrumbs.at(-1) || null;
+  const children = album?.children || [];
   const [pageIndex, setPageIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [lightboxPhoto, setLightboxPhoto] = useState<PhotoMemory | null>(null);
   const [isMobile, setIsMobile] = useState(false);
   const touchStartX = useRef<number | null>(null);
+  const paper = useRef<HTMLDivElement>(null);
 
   const [previousAlbumId, setPreviousAlbumId] = useState(album?.id);
   if (previousAlbumId !== album?.id) {
@@ -41,9 +62,15 @@ export function ScrapbookModal({
   // Build spreads:
   // Desktop: spread 0 has Album Title/Notes on left + Photo 0 on right; subsequent spreads show 2 photos per spread.
   // Mobile: page 0 is Album Title/Notes, then 1 photo per page for comfortable touch reading.
-  const spreads = useMemo(() => {
+  const spreads = (() => {
     if (!album) return [];
     const sorted = [...album.photos];
+    if (album.children?.length) {
+      return [
+        { kind: 'chapters' as const, photos: [] as PhotoMemory[] },
+        ...Array.from({ length: Math.ceil(sorted.length / (isMobile ? 1 : 2)) }, (_, index) => ({ kind: 'photo-spread' as const, photos: sorted.slice(index * (isMobile ? 1 : 2), (index + 1) * (isMobile ? 1 : 2)) })),
+      ];
+    }
     if (isMobile) {
       return [
         { kind: 'intro' as const, photos: [] as PhotoMemory[] },
@@ -64,7 +91,7 @@ export function ScrapbookModal({
       result.push({ kind: 'intro-spread', photos: [] });
     }
     return result;
-  }, [album, isMobile]);
+  })();
 
   if (lightboxPhoto && !album?.photos.some(photo => photo.id === lightboxPhoto.id)) setLightboxPhoto(null);
   const totalPages = spreads.length;
@@ -94,6 +121,10 @@ export function ScrapbookModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
+  useEffect(() => {
+    paper.current?.scrollTo({ top: 0 });
+  }, [album?.id, pageIndex]);
+
   // Compute initial offset from the bookshelf book position for tactile lift-and-open
   const initialDelta = useMemo(() => {
     if (!originRect || typeof window === 'undefined') {
@@ -111,6 +142,12 @@ export function ScrapbookModal({
   }, [originRect]);
 
   const currentSpread = spreads[pageIndex];
+  const selectAlbum = (id: string) => {
+    setSelectedId(id);
+    setPageIndex(0);
+    setDirection(1);
+    setLightboxPhoto(null);
+  };
 
   return (
     <>
@@ -173,8 +210,8 @@ export function ScrapbookModal({
               aria-label={`${album.title} photo album`}
             >
               {/* Top Bar */}
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
-                <div className="flex items-center gap-2">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1 [overflow-wrap:anywhere]">
+                <div className="flex min-w-0 items-center gap-2">
                   <span
                     className="inline-block h-3 w-3 border-2 border-[#261A16]"
                     style={{ backgroundColor: album.accentColor }}
@@ -193,10 +230,22 @@ export function ScrapbookModal({
                 </button>
               </div>
 
+              {breadcrumbs.length > 1 && (
+                <nav aria-label="Album breadcrumbs" className="mb-2 flex shrink-0 flex-wrap items-center gap-1 px-1 font-pixel text-xs text-[#FFF8EC] [overflow-wrap:anywhere]">
+                  <button type="button" className="pixel-box-sm bg-[#F7EFE2] px-2 py-1 text-[#261A16]" onClick={() => selectAlbum(breadcrumbs[breadcrumbs.length - 2].id)}>Back to parent</button>
+                  {breadcrumbs.map((item, index) => (
+                    <span key={item.id}>
+                      {index > 0 && <span aria-hidden="true"> / </span>}
+                      <button type="button" aria-current={item.id === album.id ? 'page' : undefined} onClick={() => selectAlbum(item.id)} className="underline underline-offset-2">{item.title}</button>
+                    </span>
+                  ))}
+                </nav>
+              )}
+
               {/* Scrapbook Paper Spread */}
-              <div className="scrapbook-paper relative min-h-0 flex-1 overflow-y-auto border-2 border-[#261A16] p-4 sm:p-7">
+              <div ref={paper} className="scrapbook-paper relative min-h-0 flex-1 overflow-y-auto border-2 border-[#261A16] p-4 sm:p-7">
                 {/* Center spine crease on desktop */}
-                {!isMobile && (
+                {!isMobile && currentSpread?.kind !== 'chapters' && (
                   <div
                     className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-6 -translate-x-1/2 bg-gradient-to-r from-transparent via-[#7B523B]/15 to-transparent md:block"
                     aria-hidden="true"
@@ -213,10 +262,35 @@ export function ScrapbookModal({
                     transition={{ duration: 0.22, ease: 'easeOut' }}
                     className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-10"
                   >
+                    {currentSpread?.kind === 'chapters' && (
+                      <section className="min-w-0 md:col-span-2">
+                        <h2 className="font-serif text-3xl font-semibold text-[#261A16] [overflow-wrap:anywhere]">{album.title}</h2>
+                        {album.description.trim() && <p className="mt-2 whitespace-pre-wrap font-hand text-2xl text-[#4A3326] [overflow-wrap:anywhere]">{album.description}</p>}
+                        <div className="my-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#9A6B4C]/45 pb-3 font-pixel text-xs text-[#7B523B]">
+                          <h3 className="uppercase tracking-widest">Chapters</h3>
+                          {album.photos.length > 0 && <button type="button" onClick={goNext} className="pixel-box-sm bg-[#FFFDF8] px-3 py-2 text-[#261A16]">View photographs ({album.photos.length})</button>}
+                        </div>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          {children.map(child => (
+                            <button key={child.id} type="button" onClick={() => selectAlbum(child.id)} className="min-w-0 cursor-pointer border-2 border-[#261A16] p-2 text-left shadow-[3px_3px_0_rgba(38,26,22,0.18)] hover:brightness-105" style={{backgroundColor: child.coverColor}}>
+                              <span className="block aspect-[4/3] overflow-hidden border-2 border-[#261A16] bg-[#F7EFE2]">
+                                {child.coverPhoto?.previewSrc ? <img src={child.coverPhoto.previewSrc} alt="" loading="lazy" className="h-full w-full object-cover"/> : <span aria-hidden="true" className="flex h-full items-center justify-center font-serif text-5xl text-[#9A6B4C]">✧</span>}
+                              </span>
+                              <span className="mt-2 block bg-[#FFFDF8] p-3 [overflow-wrap:anywhere]">
+                                <strong className="block font-serif text-xl text-[#261A16]">{child.title}</strong>
+                                {child.description.trim() && <span className="mt-1 block whitespace-pre-wrap font-hand text-lg text-[#4A3326]">{child.description}</span>}
+                                <span className="mt-2 block font-pixel text-xs text-[#7B523B]">{child.recursivePhotoCount ?? child.photos.length} photographs</span>
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+
                     {/* Intro Page (Mobile page 0 or Desktop left side of spread 0) */}
                     {(currentSpread?.kind === 'intro' ||
                       currentSpread?.kind === 'intro-spread') && (
-                      <div className="flex flex-col justify-between border-2 border-dashed border-[#9A6B4C]/45 bg-[#FFFDF8]/70 p-5">
+                      <div className="flex min-w-0 flex-col justify-between border-2 border-dashed border-[#9A6B4C]/45 bg-[#FFFDF8]/70 p-5">
                         <div>
                           <p className="font-pixel text-xs uppercase tracking-widest text-[#7B523B]">
                             Memory Album · {album.dateRange}
@@ -225,21 +299,21 @@ export function ScrapbookModal({
                             {album.title}
                           </h2>
                           <div className="my-3 h-0.5 w-16 bg-[#D49B94]" />
-                          <p className="font-hand text-2xl leading-relaxed text-[#4A3326]">
+                          <p className="whitespace-pre-wrap font-hand text-2xl leading-relaxed text-[#4A3326] [overflow-wrap:anywhere]">
                             {album.description}
                           </p>
                         </div>
 
                         <div className="mt-6 flex items-center justify-between border-t border-[#EADBC8] pt-3 font-pixel text-[11px] text-[#7B523B]">
                           <span>{album.photos.length} photographs</span>
-                          <span>Click any print to enlarge</span>
+                          {album.photos.length > 0 && <span>Click any print to enlarge</span>}
                         </div>
                       </div>
                     )}
 
                     {/* Photo Prints */}
                     {currentSpread?.photos.map((photo) => (
-                      <div key={photo.id} className="flex items-center justify-center">
+                      <div key={photo.id} className="flex min-w-0 items-center justify-center">
                         <PolaroidCard
                           photo={photo}
                           onOpen={(p) => setLightboxPhoto(p)}

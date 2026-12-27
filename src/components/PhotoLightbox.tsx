@@ -74,7 +74,7 @@ export function PhotoLightbox({
           }}
           role="dialog"
           aria-modal="true"
-          aria-label={activePhoto.caption}
+          aria-label={activePhoto.caption || "Photograph"}
         >
           <motion.div
             key={activePhoto.id}
@@ -104,23 +104,23 @@ export function PhotoLightbox({
               <img
                 src={activePhoto.src}
                 onError={event => { const image = event.currentTarget; if (activePhoto.previewSrc && image.getAttribute('src') !== activePhoto.previewSrc) image.src = activePhoto.previewSrc; else image.alt = 'Photo unavailable or unsupported'; }}
-                alt={activePhoto.caption}
+                alt={activePhoto.caption || "Photograph"}
                 className="max-h-[65vh] w-auto object-contain"
               />
             </div>
 
             <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="font-hand text-2xl leading-tight text-[#261A16]">
+              <div className="min-w-0 max-h-[22vh] overflow-y-auto">
+                {activePhoto.caption.trim() && <p className="whitespace-pre-wrap font-hand text-2xl leading-tight text-[#261A16] [overflow-wrap:anywhere]">
                   {activePhoto.caption}
-                </p>
+                </p>}
                 {activePhoto.note && (
                   <p className="mt-0.5 font-hand text-lg text-[#5A3A29]">
                     {activePhoto.note}
                   </p>
                 )}
               </div>
-              <div className="mt-2 flex items-center gap-2 sm:mt-0">
+              <div className="mt-2 flex shrink-0 items-center gap-2 sm:mt-0">
                 <button
                   type="button"
                   onClick={goPrev}

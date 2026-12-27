@@ -5,7 +5,7 @@ const API = 'https://www.googleapis.com/drive/v3/files';
 const FOLDER = 'application/vnd.google-apps.folder';
 export const driveEnabled = () => Boolean(process.env.DRIVE_VIDEO_FOLDER_ID || process.env.DRIVE_IMAGE_FOLDER_ID || process.env.DRIVE_CLIENT_ID || process.env.DRIVE_CLIENT_SECRET || process.env.DRIVE_REFRESH_TOKEN);
 export const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
-export type DriveFile = { id: string; name: string; mimeType: string; createdTime?: string; modifiedTime?: string; thumbnailLink?: string; imageMediaMetadata?: { time?: string }; videoMediaMetadata?: { durationMillis?: string }; capabilities?: { canDownload?: boolean }; trashed?: boolean; parents?: string[] };
+export type DriveFile = { id: string; name: string; description?: string; mimeType: string; createdTime?: string; modifiedTime?: string; thumbnailLink?: string; imageMediaMetadata?: { time?: string }; videoMediaMetadata?: { durationMillis?: string }; capabilities?: { canDownload?: boolean }; trashed?: boolean; parents?: string[] };
 type Entry = { video: MemoryVideo; file: DriveFile };
 let token: { value: string; expires: number } | undefined;
 let refreshing: Promise<string> | undefined;
@@ -53,7 +53,7 @@ export async function listDriveChildren(id: string) {
   const files: DriveFile[] = [];
   let page: string | undefined;
   do {
-    const params = new URLSearchParams({ q: "'" + id + "' in parents and trashed = false", fields: 'nextPageToken,files(id,name,mimeType,parents,createdTime,modifiedTime,thumbnailLink,imageMediaMetadata(time),videoMediaMetadata(durationMillis),capabilities(canDownload))', pageSize: '1000', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' });
+    const params = new URLSearchParams({ q: "'" + id + "' in parents and trashed = false", fields: 'nextPageToken,files(id,name,description,mimeType,parents,createdTime,modifiedTime,thumbnailLink,imageMediaMetadata(time),videoMediaMetadata(durationMillis),capabilities(canDownload))', pageSize: '1000', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' });
     if (page) params.set('pageToken', page);
     const response = await driveFetch(API + '?' + params);
     if (!response.ok) throw new Error('Google Drive listing failed (HTTP ' + response.status + ').');

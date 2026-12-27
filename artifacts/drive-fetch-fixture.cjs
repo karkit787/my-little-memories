@@ -63,13 +63,20 @@ global.fetch = async (input, options) => {
   if(u.pathname.endsWith('/channels/stop')) return new Response(null,{status:204});
   if(u.searchParams.has('q')) {
     const id = u.searchParams.get('q').split("'")[1];
-    const files = id==='images' ? Array.from({length:15},(_,i)=>folder('album'+String(i).padStart(2,'0'),'Album '+i)) : id==='videos' ? [video,folder('category','Trips')] : id==='category' ? [{...video,id:'video2',name:'Trip.mp4'}] : id==='album14' ? [] : [photo(id+'-photo')];
+    const files = id==='images' ? Array.from({length:15},(_,i)=>folder('album'+String(i).padStart(2,'0'),'Album '+i)) : id==='videos' ? [video,folder('category','Trips')] : id==='category' ? [{...video,id:'video2',name:'Trip.mp4'}] : id==='album14' || id==='empty-chapter' ? [] : id==='album00' ? [
+      {...photo('album00-photo'),description:'First line\n\u4f60\u597d \ud83d\udc2f <b>plain text</b>'},
+      {...folder('chapter','Chapter one'),description:'Chapter introduction'},
+      folder('empty-chapter','Empty chapter')
+    ] : id==='chapter' ? [folder('deep','Deep chapter')] : [photo(id+'-photo')];
     return Response.json({files:files.map(file=>({...file,parents:[id]}))});
   }
   const id=u.pathname.split('/').pop();
   if(id==='video1')return Response.json({...video,parents:['videos']});
   if(id==='video2')return Response.json({...video,id,parents:['category']});
   if(id==='category')return Response.json({...folder(id,'Trips'),parents:['videos']});
+  if(id==='deep-photo')return Response.json({...photo(id),parents:['deep']});
+  if(id==='deep')return Response.json({...folder(id,'Deep chapter'),parents:['chapter']});
+  if(id==='chapter'||id==='empty-chapter')return Response.json({...folder(id,id),parents:['album00']});
   if(/^album\d+-photo$/.test(id))return Response.json({...photo(id),parents:[id.replace('-photo','')]});
   if(/^album\d+$/.test(id))return Response.json({...folder(id,id),parents:['images']});
   if(['images','videos'].includes(id))return Response.json(folder(id,'Root'));

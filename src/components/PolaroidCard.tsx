@@ -60,16 +60,16 @@ export function PolaroidCard({ photo, onOpen }: PolaroidCardProps) {
         {/* High-resolution photograph — intentionally NOT pixelated */}
         <img
           src={photo.previewSrc || photo.src}
-          alt={photo.caption}
+          alt={photo.caption || "Photograph"}
           loading="lazy"
           className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
         />
       </div>
 
       <div className="mt-2.5 px-0.5">
-        <p className="font-hand text-xl leading-tight text-[#261A16]">
+        {photo.caption.trim() && <p className="whitespace-pre-wrap font-hand text-xl leading-tight text-[#261A16] [overflow-wrap:anywhere]">
           {photo.caption}
-        </p>
+        </p>}
         <div className="mt-1 flex items-center justify-between gap-2 font-pixel text-[10px] text-[#7B523B]">
           <span>{photo.date}</span>
           {photo.location && <span className="truncate">{photo.location}</span>}

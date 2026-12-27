@@ -24,6 +24,13 @@ export interface Album {
   accentColor: string;
   motif: AlbumSpriteSpec['motif'];
   photos: PhotoMemory[];
+  parentId?: string | null;
+  children?: Album[];
+  coverPhoto?: PhotoMemory;
+  directPhotoCount?: number;
+  recursivePhotoCount?: number;
+  createdTime?: string;
+  modifiedTime?: string;
 }
 
 export const MOCK_ALBUMS: Album[] = [

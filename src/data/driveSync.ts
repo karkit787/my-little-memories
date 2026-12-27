@@ -3,10 +3,11 @@ import { driveFetch, listDriveChildren, validateDriveFolder, type DriveFile } fr
 
 const folderType = 'application/vnd.google-apps.folder';
 const api = 'https://www.googleapis.com/drive/v3/';
-const fields = 'id,name,mimeType,parents,trashed,createdTime,modifiedTime,thumbnailLink,imageMediaMetadata(time),videoMediaMetadata(durationMillis),capabilities(canDownload)';
+const fields = 'id,name,description,mimeType,parents,trashed,createdTime,modifiedTime,thumbnailLink,imageMediaMetadata(time),videoMediaMetadata(durationMillis),capabilities(canDownload)';
 type Channel = { id: string; token: string; resourceId: string; expiration: number };
-type Snapshot = { files: Record<string, DriveFile>; cursor: string; version: string; lastSync: number; lastFull: number };
-type Status = { version: string; lastSync: number; lastFull: number; processed: string; channels: Channel[]; error?: string; retryAt?: number; failures?: number; watchRetryAt?: number };
+const metadataSchema = 2;
+type Snapshot = { schema?: number; files: Record<string, DriveFile>; cursor: string; version: string; lastSync: number; lastFull: number };
+type Status = { schema?: number; version: string; lastSync: number; lastFull: number; processed: string; channels: Channel[]; error?: string; retryAt?: number; failures?: number; watchRetryAt?: number };
 const roots = () => [process.env.DRIVE_IMAGE_FOLDER_ID, process.env.DRIVE_VIDEO_FOLDER_ID].filter((id): id is string => Boolean(id));
 const key = () => 'little-memories:drive:v1:{' + createHash('sha256').update(roots().join(':')).digest('hex') + '}';
 const storage = () => Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
@@ -41,7 +42,7 @@ function inside(files: Record<string,DriveFile>, id: string, targets=roots(), se
   if (seen.has(id)) return false;
   seen.add(id);
   const file=files[id];
-  return !!file && !file.trashed && !!file.parents?.some(parent=>inside(files,parent,targets,seen));
+  return !!file && !file.trashed && !!file.parents?.some(parent=>(targets.includes(parent) || files[parent]?.mimeType===folderType) && inside(files,parent,targets,seen));
 }
 async function walk(id:string, files:Record<string,DriveFile>, seen=new Set<string>()) {
   if(seen.has(id)) return;
@@ -55,11 +56,12 @@ async function full():Promise<Snapshot> {
   const cursor=await startToken();
   const files:Record<string,DriveFile>=Object.create(null);
   for(const root of roots()) { await validateDriveFolder(root,'library'); await walk(root,files); }
-  return {files,cursor,version:'',lastSync:0,lastFull:Date.now()};
+  return {schema:metadataSchema,files,cursor,version:'',lastSync:0,lastFull:Date.now()};
 }
 type Change = {fileId:string;removed?:boolean;file?:DriveFile};
 async function incremental(snapshot:Snapshot) {
   let cursor=snapshot.cursor;
+  const priorIds=new Set(Object.keys(snapshot.files));
   for (;;) {
     const params=new URLSearchParams({pageToken:cursor,pageSize:'1000',includeRemoved:'true',supportsAllDrives:'true',includeItemsFromAllDrives:'true',fields:'nextPageToken,newStartPageToken,changes(fileId,removed,file('+fields+'))'});
     const page=await json<{changes?:Change[];nextPageToken?:string;newStartPageToken?:string}>('changes?'+params);
@@ -68,14 +70,15 @@ async function incremental(snapshot:Snapshot) {
       if(roots().includes(id)) { if(change.removed || change.file?.trashed) throw Error('Google Drive configured root unavailable.'); continue; }
       const file=change.file;
       if(change.removed || !file || file.trashed) { delete snapshot.files[id]; continue; }
-      const wasInside=inside(snapshot.files,id);
-      if(!file.parents?.some(parent=>inside(snapshot.files,parent))) { delete snapshot.files[id]; continue; }
       snapshot.files[id]=file;
-      if(file.mimeType===folderType && !wasInside) await walk(id,snapshot.files);
     }
-    for(const id of Object.keys(snapshot.files)) if(!inside(snapshot.files,id)) delete snapshot.files[id];
     if(page.nextPageToken) {cursor=page.nextPageToken;continue;}
     if(!page.newStartPageToken) throw Error('Google Drive changes cursor missing.');
+    const seen=new Set<string>();
+    for(const file of Object.values(snapshot.files)) {
+      if(file.mimeType===folderType && !priorIds.has(file.id) && inside(snapshot.files,file.id)) await walk(file.id,snapshot.files,seen);
+    }
+    for(const id of Object.keys(snapshot.files)) if(!inside(snapshot.files,id)) delete snapshot.files[id];
     snapshot.cursor=page.newStartPageToken;
     return;
   }
@@ -83,7 +86,7 @@ async function incremental(snapshot:Snapshot) {
 const hash = (files:Record<string,DriveFile>) => createHash('sha256').update(JSON.stringify(
   Object.keys(files).sort().map(id => {
     const file=files[id];
-    return [id,file.name,file.mimeType,[...(file.parents || [])].sort(),file.createdTime,file.modifiedTime,
+    return [id,file.name,file.description,file.mimeType,[...(file.parents || [])].sort(),file.createdTime,file.modifiedTime,
       file.thumbnailLink,file.imageMediaMetadata?.time,file.videoMediaMetadata?.durationMillis,file.capabilities?.canDownload];
   })
 )).digest('hex');
@@ -122,8 +125,8 @@ export async function synchronize(force=false, metadataOnly=false):Promise<Snaps
   const signal=await read<{id:string;time:number}>(':signal');
   const now=Date.now();
   if(!force && (state.retryAt || 0)>now) return metadataOnly ? null : read<Snapshot>(':snapshot');
-  if(!force && state.version && now-state.lastSync<10000) return metadataOnly ? null : read<Snapshot>(':snapshot');
-  if(!force && state.version && state.processed===(signal?.id || '') && now-state.lastSync<300000 && (!process.env.DRIVE_WEBHOOK_URL || (state.watchRetryAt || 0)>now || state.channels.some(c=>c.expiration>now+2*86400000))) return metadataOnly ? null : read<Snapshot>(':snapshot');
+  if(!force && state.schema===metadataSchema && state.version && now-state.lastSync<10000) return metadataOnly ? null : read<Snapshot>(':snapshot');
+  if(!force && state.schema===metadataSchema && state.version && state.processed===(signal?.id || '') && now-state.lastSync<300000 && (!process.env.DRIVE_WEBHOOK_URL || (state.watchRetryAt || 0)>now || state.channels.some(c=>c.expiration>now+2*86400000))) return metadataOnly ? null : read<Snapshot>(':snapshot');
   const owner=randomUUID();
   if(await redis(['SET',key()+':lock',owner,'NX','PX',300000])!=='OK') return metadataOnly ? null : read<Snapshot>(':snapshot');
   try {
@@ -131,11 +134,11 @@ export async function synchronize(force=false, metadataOnly=false):Promise<Snaps
     const pending=await read<{id:string;time:number}>(':signal');
     let snapshot=await read<Snapshot>(':snapshot');
     try {
-      if(!snapshot || force || now-snapshot.lastFull>=86400000) snapshot=await full();
+      if(!snapshot || snapshot.schema!==metadataSchema || force || now-snapshot.lastFull>=86400000) snapshot=await full();
       try { await incremental(snapshot); } catch(error) { if(!(error instanceof DriveHttpError) || ![400,410].includes(error.status)) throw error; snapshot=await full(); await incremental(snapshot); }
       snapshot.version=hash(snapshot.files);
       snapshot.lastSync=Date.now();
-      Object.assign(latest,{version:snapshot.version,lastSync:snapshot.lastSync,lastFull:snapshot.lastFull,processed:pending?.id || '',error:undefined,retryAt:0,failures:0});
+      Object.assign(latest,{schema:metadataSchema,version:snapshot.version,lastSync:snapshot.lastSync,lastFull:snapshot.lastFull,processed:pending?.id || '',error:undefined,retryAt:0,failures:0});
       if(await redis<number>(['EVAL',commit,3,key()+':lock',key()+':snapshot',key()+':status',owner,JSON.stringify(snapshot),JSON.stringify(latest)])!==1) throw Error('Google Drive synchronisation lease expired.');
       try { await renew(latest,snapshot.cursor,owner); } catch { latest.error='Google Drive webhook registration failed.'; latest.watchRetryAt=Date.now()+300000; }
       await redis(['EVAL',commit,3,key()+':lock',key()+':snapshot',key()+':status',owner,JSON.stringify(snapshot),JSON.stringify(latest)]);
@@ -181,7 +184,7 @@ export async function diagnostics() {
   const state=await status(),signal=await read<{id:string;time:number}>(':signal');
   const snapshot=await read<Snapshot>(':snapshot');
   const files=Object.values(snapshot?.files || {});
-  const albums=files.filter(f=>f.mimeType===folderType && f.parents?.includes(process.env.DRIVE_IMAGE_FOLDER_ID || ''));
+  const albums=files.filter(f=>f.mimeType===folderType && inside(snapshot!.files,f.id,[process.env.DRIVE_IMAGE_FOLDER_ID || '']));
   const albumIds=new Set(albums.map(f=>f.id));
   const photos=files.filter(f=>f.mimeType.startsWith('image/') && f.mimeType!=='image/svg+xml' && f.capabilities?.canDownload!==false && f.parents?.some(id=>albumIds.has(id)));
   const videos=files.filter(f=>f.mimeType.startsWith('video/') && f.capabilities?.canDownload!==false && inside(snapshot!.files,f.id,[process.env.DRIVE_VIDEO_FOLDER_ID || '']));
@@ -189,7 +192,7 @@ export async function diagnostics() {
 }
 export async function liveFile(id:string,root:string,album?:string):Promise<DriveFile|null> {
   if (!root || (album && album===root)) return null;
-  const fetchFile=async(id:string)=>{try{return await json<DriveFile>('files/'+encodeURIComponent(id)+'?supportsAllDrives=true&fields='+encodeURIComponent(fields));}catch(e){if(e instanceof DriveHttpError && e.status===404)return null;throw e;}};
+  const fetchFile=async(id:string)=>{try{return await json<DriveFile>('files/'+encodeURIComponent(id)+'?supportsAllDrives=true&fields='+encodeURIComponent(fields));}catch(e){if(e instanceof DriveHttpError && [403,404].includes(e.status))return null;throw e;}};
   const file=await fetchFile(id);
   if(!file || file.trashed || file.capabilities?.canDownload===false) return null;
   if(album && !file.parents?.includes(album)) return null;
@@ -200,7 +203,6 @@ export async function liveFile(id:string,root:string,album?:string):Promise<Driv
     const parent=await fetchFile(id);
     if(!parent || parent.trashed || parent.mimeType!==folderType)return false;
     if(id===root)return true;
-    if(album && id===album)return !!parent.parents?.includes(root) && await ancestor(root);
     for(const next of parent.parents || [])if(await ancestor(next))return true;
     return false;
   }

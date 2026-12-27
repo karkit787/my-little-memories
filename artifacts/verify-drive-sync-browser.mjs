@@ -80,6 +80,57 @@ try {
   await evalJS(`(()=>{const selector=document.querySelector('select[aria-label="Bedroom perspective"]');selector.value='front';selector.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await waitFor(()=>evalJS("document.documentElement.scrollWidth<=390 && document.querySelector('canvas[data-perspective]')?.dataset.perspective==='front'"));
   console.log('PASS front-facing mobile bookshelf after synchronisation');
+  const root=await (await fetch(base+'/api/albums')).json();
+  assert.equal(root.length,15);
+  const album=root.find(item=>item.id==='album00');
+  assert.equal(album.children.length,2);
+  assert.equal(album.recursivePhotoCount,2);
+  assert.equal((await fetch(base+'/api/albums/deep/deep-photo?thumbnail=1')).status,200);
+  assert.equal((await fetch(base+'/api/albums/album00/deep-photo')).status,404);
+  await evalJS("[...document.querySelectorAll('button')].find(b=>b.textContent==='Albums')?.click()");
+  await waitFor(()=>evalJS("!![...document.querySelectorAll('.room-shelf-index button')].find(b=>b.textContent.includes('Album 0'))"));
+  await evalJS("[...document.querySelectorAll('.room-shelf-index button')].find(b=>b.textContent.includes('Album 0')).click()");
+  await waitFor(()=>evalJS("!![...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('Chapter one'))"));
+  assert(await evalJS("document.documentElement.scrollWidth<=390"));
+  await evalJS("[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('Chapter one')).click()");
+  await waitFor(()=>evalJS("!![...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('Deep chapter'))"));
+  await evalJS("[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('Deep chapter')).click()");
+  await waitFor(()=>evalJS("document.querySelector('[aria-label=\"Album breadcrumbs\"]')?.textContent.includes('Deep chapter')"));
+  await evalJS("[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('Next Page')).click()");
+  await waitFor(()=>evalJS("!!document.querySelector('img[src*=deep-photo]')"));
+  assert(await evalJS("!document.querySelector('img[src*=deep-photo]').closest('button').querySelector('p.font-hand')"));
+  await evalJS("document.querySelector('img[src*=deep-photo]').closest('button').click()");
+  await waitFor(()=>evalJS("!!document.querySelector('img[src$=deep-photo]')"));
+  console.log('PASS mobile recursive chapter navigation and original lightbox, nested media membership and top-level-only collection');
+  await evalJS("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Close [Esc]')).click()");
+  await waitFor(()=>evalJS("!document.querySelector('img[src$=deep-photo]')"));
+  await evalJS("[...document.querySelectorAll('button')].find(b=>b.textContent==='Back to parent').click()");
+  await waitFor(()=>evalJS("!![...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('Deep chapter'))"));
+  await evalJS("[...document.querySelectorAll('nav[aria-label=\"Album breadcrumbs\"] button')].find(b=>b.textContent==='Album 0').click()");
+  await waitFor(()=>evalJS("!![...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('Empty chapter'))"));
+  await evalJS("[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('Empty chapter')).click()");
+  await waitFor(()=>evalJS("document.querySelector('.scrapbook-paper')?.textContent.includes('0 photographs')"));
+  console.log('PASS omitted blank caption, parent and breadcrumb navigation, empty chapter');
+
+  await evalJS("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Return to Shelf')).click()");
+  await waitFor(()=>evalJS("!document.querySelector('[role=dialog]')"));
+  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
+  await sleep(400);
+  const monitor=await evalJS("(()=>{const r=document.querySelector('canvas[aria-label]').getBoundingClientRect();return {x:r.left+r.width*274/400,y:r.top+r.height*87/225}})()");
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',...monitor,button:'left',clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',...monitor,button:'left',clickCount:1});
+  await waitFor(()=>evalJS("!!document.querySelector('.tos')"));
+  await evalJS("[...document.querySelectorAll('.tos-desktop-icons button')].find(b=>b.textContent.includes('Photo Albums')).click()");
+  await waitFor(()=>evalJS("!!document.querySelector('.tos-album-grid button')"));
+  await evalJS("[...document.querySelectorAll('.tos-album-grid button')].find(b=>b.textContent.includes('Album 0')).click()");
+  await waitFor(()=>evalJS("!![...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('View photographs'))"));
+  await evalJS("[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('View photographs')).click()");
+  await waitFor(()=>evalJS("document.querySelector('.scrapbook-paper')?.textContent.includes('<b>plain text</b>')"));
+  assert(await evalJS("!document.querySelector('.scrapbook-paper b') && document.querySelector('.scrapbook-paper p.whitespace-pre-wrap')?.textContent.includes('First line\\n')"));
+  assert.equal((await fetch(base+'/api/albums?refresh=1')).status,200);
+  console.log('PASS desktop TigerOS Albums, mixed-content photo pages, plain multiline caption and manual refresh');
+
+
 } finally {
   ws?.close();browser.kill();server.kill();
   await sleep(500);

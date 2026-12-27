@@ -44,10 +44,25 @@ global.fetch=async(input,options)=>{
   const value=files.get(url.pathname.split('/').pop());return value?Response.json(value):new Response(null,{status:404});
 };
 const sync=require('../src/data/driveSync.ts');
+const Module=require('node:module');
+const resolveFilename=Module._resolveFilename;
+Module._resolveFilename=function(id,...args){
+  return resolveFilename.call(this,id.startsWith('@/')?require('node:path').resolve(__dirname,'../src',id.slice(2)):id,...args);
+};
+const {discoverAlbums}=require('../src/data/driveAlbums.ts');
 const headers=(number,token=channel.token)=>new Headers({'x-goog-channel-id':channel.id,'x-goog-resource-id':channel.resourceId,'x-goog-channel-token':token,'x-goog-resource-state':'change','x-goog-message-number':String(number)});
 async function tick(number){assert(await sync.notify(headers(number)));now+=20000;return sync.synchronize();}
 (async()=>{
   let snapshot=await sync.synchronize();assert.equal(Object.keys(snapshot.files).length,2);assert.equal(watchCount,1);
+  // Simulate a pre-description snapshot from the previous deployment.
+  for(const [key,value] of records) {
+    if(key.endsWith(':snapshot') || key.endsWith(':status')) {
+      const old=JSON.parse(value);delete old.schema;records.set(key,JSON.stringify(old));
+    }
+  }
+  files.set('photo',{...files.get('photo'),description:'Existing Drive description'});
+  snapshot=await sync.synchronize();
+  assert.equal(snapshot.files.photo.description,'Existing Drive description');
   const initialListings=listings;
   change(file('photo2','album'));change(file('photo3','album'));change(file('video','videos','video/mp4'));change(file('unrelated','outside'));
   snapshot=await tick(3);assert.equal(Object.keys(snapshot.files).length,5);assert.equal(listings,initialListings);
@@ -65,6 +80,55 @@ async function tick(number){assert(await sync.notify(headers(number)));now+=2000
   const before=snapshot.version;fail=true;await sync.notify(headers(10));now+=20000;snapshot=await sync.synchronize();assert.equal(snapshot.version,before);assert((await sync.diagnostics()).pending);
   fail=false;now+=300000;snapshot=await sync.synchronize();assert.equal((await sync.diagnostics()).pending,false);
   rateLimited=true;change(file('photo6','new'));now+=300000;snapshot=await sync.synchronize();assert(snapshot.files.photo6);
+  const caption='First line\n\u4f60\u597d \ud83d\udc2f <b>plain text</b>';
+  change({...folder('new','images'),description:'Album introduction'});
+  change({...file('nested-photo','deep'),description:caption,imageMediaMetadata:{time:'2023:05:12 10:00:00'},thumbnailLink:'https://lh3.googleusercontent.com/fixture'});
+  change(folder('deep','chapter'));
+  change({...folder('chapter','new'),description:'Chapter introduction'});
+  change(folder('empty','new'));
+  change(file('shortcut','new','application/vnd.google-apps.shortcut'));
+  change(file('shortcut-target','shortcut'));
+  change({...file('restricted','chapter'),capabilities:{canDownload:false}});
+  change({...file('no-caption','chapter'),createdTime:'2024-01-02T00:00:00Z',modifiedTime:'2025-01-02T00:00:00Z'});
+  change({...file('no-date','chapter'),modifiedTime:'2025-01-02T00:00:00Z'});
+  snapshot=await tick(11);
+  let albums=(await discoverAlbums()).map(entry=>entry.album);
+  assert.equal(albums.length,1);
+  let root=albums[0], chapter=root.children.find(child=>child.id==='chapter'), deep=chapter.children[0];
+  assert.equal(root.description,'Album introduction');
+  assert.equal(chapter.description,'Chapter introduction');
+  assert.equal(deep.parentId,'chapter');
+  assert.equal(deep.photos[0].caption,caption);
+  assert.equal(deep.photos[0].date,'2023-05-12');
+  assert.equal(chapter.photos.find(photo=>photo.id==='no-caption').caption,'');
+  assert.equal(chapter.photos.find(photo=>photo.id==='no-caption').date,'2024-01-02');
+  assert.equal(chapter.photos.find(photo=>photo.id==='no-date').date,'');
+  assert.equal(root.coverPhoto.id,'nested-photo');
+  assert.equal(root.children.find(child=>child.id==='empty').recursivePhotoCount,0);
+  assert.equal(root.recursivePhotoCount,root.photos.length+3);
+  assert(!snapshot.files['shortcut-target']);
+  assert.equal(await sync.liveFile('restricted','images','chapter'),null);
+  assert.equal(await sync.liveFile('shortcut-target','images','shortcut'),null);
+  assert(await sync.liveFile('nested-photo','images','deep'));
+  assert.equal(await sync.liveFile('nested-photo','images','new'),null);
+  const metadataVersion=snapshot.version, beforeEditListings=listings;
+  change({...files.get('nested-photo'),description:'Edited caption'});
+  change({...files.get('chapter'),description:'Edited introduction'});
+  snapshot=await tick(12);
+  assert.notEqual(snapshot.version,metadataVersion);
+  assert.equal(listings,beforeEditListings);
+  root=(await discoverAlbums())[0].album;
+  assert.equal(root.children.find(child=>child.id==='chapter').description,'Edited introduction');
+  assert.equal(root.children.find(child=>child.id==='chapter').children[0].photos[0].caption,'Edited caption');
+  change({...files.get('deep'),parents:['images'],name:'Promoted'});
+  snapshot=await tick(13);
+  albums=(await discoverAlbums()).map(entry=>entry.album);
+  assert.equal(albums.find(album=>album.id==='deep').parentId,null);
+  assert.equal(albums.find(album=>album.id==='deep').title,'Promoted');
+  remove('deep');snapshot=await tick(14);
+  assert(!snapshot.files['nested-photo']);
+  assert.equal(await sync.liveFile('nested-photo','images','deep'),null);
+  console.log('PASS nested album tree, captions, dates, counts, covers, metadata-only edits, moves and deletion');
   now+=7*86400000;await sync.synchronize();assert(watchCount>=2);
   delete require.cache[require.resolve('../src/data/driveSync.ts')];const restarted=require('../src/data/driveSync.ts');assert.equal((await restarted.libraryVersion()).version,(await sync.libraryVersion()).version);
   console.log('PASS initial sync, incremental paginated batch, duplicate and out-of-order notifications, auth rejection, folder move/rename/delete, live membership, concurrency, cursor recovery, transient failure, rate limit retry, missed notification fallback, renewal and cold start');
