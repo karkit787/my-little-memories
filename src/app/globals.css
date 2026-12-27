@@ -175,3 +175,16 @@
 .shelf-pagination { position: absolute; z-index: 20; left: 12px; bottom: 12px; display: flex; gap: 8px; align-items: center; padding: 6px; background: #F7EFE2; color: #261A16; font-size: 12px; }
 .shelf-pagination button { padding: 4px 10px; border: 1px solid #261A16; }
 .shelf-pagination button:disabled { opacity: .4; }
+
+.room-zoom {
+  position: absolute;
+  z-index: 10;
+  top: calc(max(6px, env(safe-area-inset-top)) + 52px);
+  right: max(10px, env(safe-area-inset-right));
+  padding: 8px 10px;
+  background: #f7efe2;
+  color: #261a16;
+  border: 1px solid #75533d;
+  font: 12px var(--font-pixel);
+  cursor: pointer;
+}

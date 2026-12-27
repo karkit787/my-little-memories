@@ -24,6 +24,7 @@ export interface InteractiveHitbox {
   label: string;
   subtitle?: string;
   polygon?: { x: number; y: number }[];
+  occludedBy?: { x: number; y: number }[][];
 }
 
 export interface DustParticle {
@@ -48,4 +49,5 @@ export interface HeartParticle {
   life: number;
   maxLife: number;
 }
+
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ISO_SIZE, renderIsometric } from '@/engine/isometric';
-import { Perspective } from '@/engine/world';
+import { Perspective, projectIso, tigerRoomPoint } from '@/engine/world';
 import { Album } from '@/data/mockAlbums';
 import { computeRoomGeometry } from '@/engine/geometry';
 import { createInitialParticles, spawnHearts, updateParticles } from '@/engine/particles';
@@ -67,6 +67,8 @@ export function MemoryRoomCanvas({
   const [following, setFollowing] = useState(false);
   const followRef = useRef(false);
   const [canPan, setCanPan] = useState(false);
+  const [isoZoom, setIsoZoom] = useState(false);
+  const [showIsoZoom, setShowIsoZoom] = useState(false);
   const [hoveredHitbox, setHoveredHitbox] = useState<InteractiveHitbox | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [reducedMotion, setReducedMotion] = useState(
@@ -87,8 +89,11 @@ export function MemoryRoomCanvas({
       if (!width || !height) return;
       const c = camera.current;
       const center = c.width && c.width < baseSize.width * c.scale
-        ? (c.width / 2 - c.x) / c.scale : c.focusX;
-      const scale = perspective === "front" && width < height ? height / baseSize.height
+        ? (c.width / 2 - c.x) / c.scale : perspective === "isometric" ? baseSize.width / 2 : c.focusX;
+      const isoFit = Math.min(width / baseSize.width, Math.max(1, height - 110) / baseSize.height);
+      const zoomAvailable = width < 760 && height > width;
+      setShowIsoZoom(zoomAvailable);
+      const scale = perspective === "isometric" ? (isoZoom && zoomAvailable ? Math.min(isoFit * 1.7, (height - 110) / baseSize.height) : isoFit) : width < height ? height / baseSize.height
         : Math.min(width / baseSize.width, height / baseSize.height);
       const worldWidth = baseSize.width * scale;
       const x = worldWidth > width
@@ -126,7 +131,7 @@ export function MemoryRoomCanvas({
       window.removeEventListener('keydown', onKeyDown);
       motionQuery.removeEventListener('change', onMotionChange);
     };
-  }, [baseSize, perspective]);
+  }, [baseSize, perspective, isoZoom]);
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'production' || debugQueryHandledRef.current) return;
@@ -152,8 +157,13 @@ export function MemoryRoomCanvas({
         );
       }
     }
+    const pose = params.get('pose');
+    // A frozen, development-only pose makes support and occlusion inspection repeatable.
+    if (params.has('progress') && (pose === 'sit' || pose === 'humanSit' || pose === 'walk' || pose === 'loaf')) {
+      tigerRef.current.pose = pose;
+    }
     debugQueryHandledRef.current = true;
-  }, [baseSize, perspective]);
+  }, []);
 
 
   const elapsedMsRef = useRef(0);
@@ -215,7 +225,9 @@ export function MemoryRoomCanvas({
 
       const c = camera.current;
       if (followRef.current && c.width < baseSize.width * c.scale) {
-        c.targetX = Math.max(c.width - baseSize.width * c.scale, Math.min(0, c.width / 2 - tigerRef.current.worldX * c.scale));
+        const cat = tigerRoomPoint(tigerRef.current);
+        const focusX = state.perspective === "isometric" ? projectIso(cat.x,cat.depth,cat.elevation).x : tigerRef.current.worldX;
+        c.targetX = Math.max(c.width - baseSize.width * c.scale, Math.min(0, c.width / 2 - focusX * c.scale));
       }
       c.x += (c.targetX - c.x) * (motionReduced ? 1 : Math.min(1, dt / 55));
       canvas.style.width = `${baseSize.width * c.scale}px`;
@@ -248,7 +260,7 @@ export function MemoryRoomCanvas({
       });
 
       const monitor = hitboxesRef.current.find(h => h.id === "computer-monitor");
-      if (monitor) canvas.dataset.monitor = JSON.stringify(monitor);
+      if (monitor) canvas.dataset.monitor = JSON.stringify(state.perspective === "front" ? geo.monitor : monitor);
       rafId = requestAnimationFrame(frame);
     };
 
@@ -273,7 +285,12 @@ export function MemoryRoomCanvas({
         cy >= hb.y &&
         cy <= hb.y + hb.height
       ) {
-        if (hb.polygon && !hb.polygon.reduce((inside, a, i, points) => { const b = points[(i + 1) % points.length]; return ((a.y > cy) !== (b.y > cy)) && cx < (b.x-a.x)*(cy-a.y)/(b.y-a.y)+a.x ? !inside : inside; }, false)) continue;
+        const contains = (points: { x: number; y: number }[]) => points.reduce((inside, a, i) => {
+          const b = points[(i + 1) % points.length];
+          return ((a.y > cy) !== (b.y > cy)) && cx < (b.x-a.x)*(cy-a.y)/(b.y-a.y)+a.x ? !inside : inside;
+        }, false);
+        if (hb.polygon && !contains(hb.polygon)) continue;
+        if (hb.occludedBy?.some(contains)) continue;
         return hb;
       }
     }
@@ -354,7 +371,7 @@ export function MemoryRoomCanvas({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const monitor = hitboxesRef.current.find(h => h.id === "computer-monitor") ?? computeRoomGeometry().monitor;
+    const monitor = perspective === "isometric" ? hitboxesRef.current.find(h => h.id === "computer-monitor") ?? computeRoomGeometry().monitor : computeRoomGeometry().monitor;
     setHoveredHitbox(null);
     setTooltipPos(null);
     onUseComputer?.(new DOMRect(
@@ -419,9 +436,13 @@ export function MemoryRoomCanvas({
         />
       </div>
 
+      {perspective === "isometric" && showIsoZoom && <button type="button" className="room-zoom" aria-pressed={isoZoom} onClick={()=>{followRef.current=false;setFollowing(false);setIsoZoom(v=>!v);}}>{isoZoom?"Fit room":"Zoom room"}</button>}
       {canPan && <button className="room-pan-hint" onClick={() => { followRef.current = !followRef.current; setFollowing(followRef.current); }}>{following ? "Stop following Tiger" : "Swipe to explore | Follow Tiger"}</button>}
       <PixelTooltip hitbox={hoveredHitbox} position={tooltipPos} />
     </div>
   );
 }
+
+
+
 

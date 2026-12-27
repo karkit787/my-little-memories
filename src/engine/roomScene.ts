@@ -1,4 +1,4 @@
-import { computeRoomGeometry, ROOM_SIZE, RoomGeometry } from './geometry';
+import { computeRoomGeometry, ROOM_SIZE, RoomGeometry, BOOKSHELF, FLOOR_PLANK, WINDOW_GRID } from './geometry';
 import { buildNavGraph } from './navigation';
 import { PALETTE, TimeTheme } from './palette';
 import { AtmosphereFrame } from './atmosphere';
@@ -112,15 +112,15 @@ function drawWallsAndWalnutFloor(
 
   // Dark walnut wooden plank flooring (~25% of scene)
   fillPx(ctx, 0, floorY, w, h - floorY, PALETTE.walnutMid);
-  for (let y = floorY; y < h; y += 9) {
+  for (let y = floorY; y < h; y += FLOOR_PLANK.depth) {
     fillPx(ctx, 0, y, w, 1, PALETTE.walnutDeep);
     fillPx(ctx, 0, y + 1, w, 1, PALETTE.walnutLight);
     for (let gx = originX === 0 ? 12 : ((originX + 12) % 34 + 34) % 34 - 34; gx < (originX === 0 ? w - 10 : w); gx += 34) {
       fillPx(ctx, gx, y + 4, 14, 1, PALETTE.walnutDark);
       fillPx(ctx, gx + 18, y + 6, 10, 1, PALETTE.walnutHighlight);
     }
-    const stagger = ((y - floorY) / 9) % 2 === 0 ? 18 : 44;
-    for (let x = originX === 0 ? stagger : ((originX + stagger) % 52 + 52) % 52; x < w; x += 52) {
+    const stagger = FLOOR_PLANK.firstSeam + (((y-floorY)/FLOOR_PLANK.depth)%2===0 ? 0 : FLOOR_PLANK.stagger);
+    for (let x = originX === 0 ? stagger : ((originX + stagger) % FLOOR_PLANK.width + FLOOR_PLANK.width) % FLOOR_PLANK.width; x < w; x += FLOOR_PLANK.width) {
       fillPx(ctx, x, y + 1, 1, 8, PALETTE.walnutDeep);
     }
   }
@@ -139,11 +139,11 @@ function drawGriddedWindow(
   fillPx(ctx, wx - 1, wy - 1, ww + 2, wh + 2, PALETTE.metalDark);
   drawOutdoor(ctx, wx, wy, ww, wh, environment, elapsedMs);
 
-  const paneW = Math.floor(ww / 3);
-  for (let p = 1; p < 3; p++) {
+  const paneW = Math.floor(ww / WINDOW_GRID.majorPanes);
+  for (let p = 1; p < WINDOW_GRID.majorPanes; p++) {
     fillPx(ctx, wx + p * paneW - 1, wy, 2, wh, PALETTE.metalDeep);
   }
-  const gridStep = 10;
+  const gridStep = WINDOW_GRID.step;
   for (let gx = wx + gridStep; gx < wx + ww; gx += gridStep) {
     fillPx(ctx, gx, wy, 1, wh, PALETTE.metalDark);
   }
@@ -175,9 +175,9 @@ function drawCreamShelfUnit(
   fillPx(ctx, sx + 1, sy + 1, sw - 2, sh - 2, PALETTE.wallBright);
   fillPx(ctx, sx + 1, sy + 1, sw - 2, 2, PALETTE.wallBase);
 
-  const innerW = sw - 6;
-  const shelfHeights = [28, 28];
-  let curY = sy + 4;
+  const innerW = sw - 2*BOOKSHELF.side;
+  const shelfHeights = [BOOKSHELF.compartmentHeight,BOOKSHELF.compartmentHeight];
+  let curY = sy + BOOKSHELF.topInset;
   const shelfBottoms: number[] = [];
 
   for (let s = 0; s < 2; s++) {
@@ -187,7 +187,7 @@ function drawCreamShelfUnit(
     fillPx(ctx, sx + 2, curY + h, sw - 4, 3, PALETTE.wallBright);
     fillPx(ctx, sx + 2, curY + h + 2, sw - 4, 1, PALETTE.wallDeep);
     shelfBottoms.push(curY + h);
-    curY += h + 4;
+    curY += h + BOOKSHELF.compartmentGap;
   }
 
   // Grounded decorative trinkets on shelves
@@ -611,8 +611,8 @@ export function renderMemoryRoom(
     drawGriddedWindow(ctx, 18, 14, 152, 62, environment, elapsedMs);
 
     // Two prominent cream shelving units beneath the windows
-    drawCreamShelfUnit(ctx, 22, 96, 52, 72, 0, albums, hoveredId, openingId, hitboxes);
-    drawCreamShelfUnit(ctx, 78, 96, 52, 72, 1, albums, hoveredId, openingId, hitboxes);
+    drawCreamShelfUnit(ctx, 22, 96, BOOKSHELF.width, BOOKSHELF.height, 0, albums, hoveredId, openingId, hitboxes);
+    drawCreamShelfUnit(ctx, 78, 96, BOOKSHELF.width, BOOKSHELF.height, 1, albums, hoveredId, openingId, hitboxes);
 
     // Standing fan near the window at realistic height
     const fanFrame = getFrameIndex(

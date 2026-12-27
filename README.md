@@ -66,3 +66,21 @@ Vercel Hobby Cron supports daily execution, with timing within the scheduled hou
 Open TigerOS configuration diagnostics and select Sync Now to recover from a missed notification or stale snapshot. Check the webhook expiration, pending status and last successful sync. If registration fails, verify the exact public HTTPS endpoint, deployment protection settings and the read-only Drive OAuth grant. If Redis is unavailable, retry after storage recovers; Drive failures retain the last committed metadata. With no Redis configuration, the previous five-minute in-memory discovery remains available. Every media stream checks current Drive ancestry, including the requested album, so removed or moved-out files fail closed. Current visitor access to library content is preserved; the sync status and administrative controls require the existing diagnostic session.
 
 Run node artifacts/verify-drive-sync.cjs for isolated sync fixtures, and npm run build for the production build.
+
+## Isometric room layout
+
+The isometric renderer uses a 235 × 225 room-local floor plan in `src/engine/world.ts`, with two open foreground edges and perpendicular walls at room X = 0 and depth = 0. The window and two bookshelves occupy the depth-zero wall, with the wardrobe beside them. The standing desk and door occupy the X-zero wall. The chair faces the desk and the fan stands between the shelves and wardrobe.
+
+The front renderer retains its established geometry. The shared Tiger navigation graph, current surface and jump state are mapped to physical isometric anchors by `roomPoint` and `tigerRoomPoint`. The isometric floor walking rectangle occupies the open aisle, and jumps interpolate the mapped endpoints. Both renderers share the same frame loop, atmosphere controller, album data and application providers.
+
+To verify the diorama on a local Chromium debugging session, run `node artifacts/verify-isometric-diorama.mjs` with the app on port 3100 and DevTools on port 9333.
+
+The isometric artwork is rendered at 780 × 600 logical pixels with nearest-neighbour CSS scaling. Static architectural surfaces and emissive light textures are cached in detached canvases. `src/engine/sprites/isometric.ts` defines the perspective-specific Tiger poses, directional frames and plant pixels. Album spine artwork is regenerated from the shared album metadata and painted onto the projected book faces. On narrow portrait screens, Zoom room enlarges the diorama and enables horizontal panning; Fit room restores the full composition.
+
+Artwork verification: `node artifacts/verify-isometric-assets.cjs` checks sprite grids and traversal anchors. The browser verification script `node artifacts/verify-isometric-artwork.mjs` captures daytime, night, rain, mobile and front-view screenshots and checks the interaction paths.
+
+The isometric room surfaces in `src/engine/world.ts` use furniture-local coordinates and world-space elevations. Two shelf compartments share the original front-view proportions; books retain their album IDs and are anchored inside their supporting planes. The desk, riser, accessories and swivelled chair use the same surface transform. `src/engine/isometricDepth.ts` orders projected spatial components using disjoint world bounds and explicit assembly dependencies; foreground opaque faces contribute interaction occlusion masks.
+
+For development diagnostics, open the isometric perspective with `?debug=1` or press D. Add `&spatial=surfaces`, `&spatial=depth`, `&spatial=navigation` or `&spatial=interactions` to isolate a diagnostic layer. Attachment bases, shelf elevations, component bounds, navigation surfaces, Tiger's paw anchor and hit polygons can be inspected independently. Debug overlays and diagnostic datasets are disabled in production.
+
+Run `node artifacts/verify-isometric-assets.cjs` for support-plane and depth-order checks, and `node artifacts/verify-isometric-parity.mjs` against the development server on port 3100 and Chromium DevTools on port 9333 for matched-view and traversal screenshots.

@@ -1,6 +1,9 @@
 import { MECH_KEYBOARD, WHITE_MOUSE } from './sprites/bedroom';
 
 export const ROOM_SIZE = { width: 400, height: 225 } as const;
+export const BOOKSHELF = {width:52,height:72,side:3,board:3,compartmentHeight:28,topInset:4,compartmentGap:4} as const;
+export const FLOOR_PLANK = {width:52,depth:9,firstSeam:18,stagger:26} as const;
+export const WINDOW_GRID = {majorPanes:3,step:10} as const;
 
 export interface RectBounds {
   x: number;
