@@ -691,3 +691,21 @@ export function renderMemoryRoom(
 
   return hitboxes;
 }
+/** Isolated original artwork for the development-only comparison gallery. */
+export function renderFrontArtworkPreview(
+  ctx:CanvasRenderingContext2D,
+  frame:Parameters<typeof renderMemoryRoom>[1],
+  asset:'desk'|'chair'|'shelf'|'album'|'tiger'|'floor',
+):void {
+  const geo=computeRoomGeometry();
+  ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+  const theme={...frame.environment.theme,lampGlow:0,monitorGlow:0,pcRgbGlow:0};
+  switch(asset){
+    case 'desk': drawWalnutDeskSetup(ctx,geo,theme,0,null,[]);break;
+    case 'chair': drawChairRear(ctx,geo);drawChairFront(ctx,geo);break;
+    case 'shelf': drawCreamShelfUnit(ctx,22,96,BOOKSHELF.width,BOOKSHELF.height,0,frame.albums,null,null,[]);break;
+    case 'album': if(frame.albums[0])drawSprite(ctx,frame.albums[0].sprite,20,20);break;
+    case 'tiger': drawSprite(ctx,TIGER_SPRITES.humanSit.frames[0],20,20);break;
+    case 'floor': drawWallsAndWalnutFloor(ctx,104,45,0,0);break;
+  }
+}

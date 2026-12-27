@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -15,6 +15,8 @@ let ws;
 try {
   await waitFor(async()=> (await fetch(base+'/api/albums',{signal:AbortSignal.timeout(1500)})).ok);
   console.log('Fixture server ready');
+  assert.equal((await fetch(base+'/dev/artwork')).status,404);
+  console.log('PASS development artwork showcase unavailable in production');
   const page=await waitFor(async()=> (await (await fetch('http://127.0.0.1:'+debugPort+'/json',{signal:AbortSignal.timeout(1500)})).json()).find(p=>p.type==='page'));
   ws=new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('CDP connection timed out')),5000);ws.addEventListener('open',()=>{clearTimeout(timer);resolve();},{once:true});ws.addEventListener('error',error=>{clearTimeout(timer);reject(error);},{once:true});});
@@ -58,7 +60,7 @@ try {
   }
   await sleep(650);
   // The first projected spine on the new overflow page is centred on its support.
-  const point=await evalJS(`(()=>{const c=document.querySelector('canvas[data-perspective]'),r=c.getBoundingClientRect();const x=382+(50.5-16)*1.56,y=212+(50.5+16)*.78-51*1.56;return {x:r.x+x*r.width/c.width,y:r.y+y*r.height/c.height};})()`);
+  const point=await evalJS(`(()=>{const c=document.querySelector('canvas[data-perspective]'),r=c.getBoundingClientRect();const x=255+(50.5-16)*1.04,y=141+(50.5+16)*.52-51*1.04;return {x:r.x+x*r.width/c.width,y:r.y+y*r.height/c.height};})()`);
   await send('Input.dispatchMouseEvent',{type:'mouseMoved',...point});
   await sleep(350);
   console.log('Projected album hover:',await evalJS("document.querySelector('.pointer-events-none.fixed.z-30')?.textContent || ''"));
@@ -83,4 +85,5 @@ try {
   await sleep(500);
   await rm(profile,{recursive:true,force:true,maxRetries:3}).catch(()=>{});
 }
+
 

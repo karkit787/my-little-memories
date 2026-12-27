@@ -75,7 +75,7 @@ The front renderer retains its established geometry. The shared Tiger navigation
 
 To verify the diorama on a local Chromium debugging session, run `node artifacts/verify-isometric-diorama.mjs` with the app on port 3100 and DevTools on port 9333.
 
-The isometric artwork is rendered at 780 × 600 logical pixels with nearest-neighbour CSS scaling. Static architectural surfaces and emissive light textures are cached in detached canvases. `src/engine/sprites/isometric.ts` defines the perspective-specific Tiger poses, directional frames and plant pixels. Album spine artwork is regenerated from the shared album metadata and painted onto the projected book faces. On narrow portrait screens, Zoom room enlarges the diorama and enables horizontal panning; Fit room restores the full composition.
+The isometric artwork is rendered at 520 x 400 logical pixels with nearest-neighbour CSS scaling. Static architectural surfaces and emissive light textures are cached in detached canvases. `src/engine/sprites/isometric.ts` defines the perspective-specific Tiger poses, directional frames and plant pixels. Album spine artwork is regenerated from the shared album metadata and painted onto the projected book faces. On narrow portrait screens, Zoom room enlarges the diorama and enables horizontal panning; Fit room restores the full composition.
 
 Artwork verification: `node artifacts/verify-isometric-assets.cjs` checks sprite grids and traversal anchors. The browser verification script `node artifacts/verify-isometric-artwork.mjs` captures daytime, night, rain, mobile and front-view screenshots and checks the interaction paths.
 
@@ -84,3 +84,12 @@ The isometric room surfaces in `src/engine/world.ts` use furniture-local coordin
 For development diagnostics, open the isometric perspective with `?debug=1` or press D. Add `&spatial=surfaces`, `&spatial=depth`, `&spatial=navigation` or `&spatial=interactions` to isolate a diagnostic layer. Attachment bases, shelf elevations, component bounds, navigation surfaces, Tiger's paw anchor and hit polygons can be inspected independently. Debug overlays and diagnostic datasets are disabled in production.
 
 Run `node artifacts/verify-isometric-assets.cjs` for support-plane and depth-order checks, and `node artifacts/verify-isometric-parity.mjs` against the development server on port 3100 and Chromium DevTools on port 9333 for matched-view and traversal screenshots.
+
+
+### Pixel-art pipeline
+
+The front view retains its 400 x 225 canvas, original palette-indexed sprites, integer rectangles and wood-grain patterns. The earlier 780 x 600 isometric artwork relied on Canvas path coverage and transformed textures, so disabling image smoothing did not remove the soft vector edges.
+
+The isometric scene now uses a 520 x 400 native grid, approximately one logical pixel per room unit. `src/engine/pixelArt.ts` implements pixel-centre scanline fills, Bresenham lines, integer ellipses, and inverse-sampled projected textures. Walls and walnut tiles use the original shared palette. Furniture components are baked into tightly cropped, reusable transparent sprite textures, including separate chair layers and animated monitor and fan frames. Opaque pixel spans from those textures participate in interaction occlusion. Dynamic books retain their generated spine art, and the keyboard, mouse, laptop, PC and Tiger have dedicated palette-indexed grids.
+
+Open `/dev/artwork` on a development server for native and enlarged side-by-side previews of the original and isometric desk, chair, bookshelf, album, Tiger and floor. The route returns 404 in production. `node artifacts/verify-pixel-raster.cjs` checks the native raster, palette and sprite transparency. With Chromium DevTools on port 9333, `node artifacts/verify-pixel-art-showcase.mjs` captures the six comparisons and checks their alpha levels, while `node artifacts/verify-pixel-art-room.mjs` checks matched clear-day, rainy and night room captures and the existing traversal and interaction paths.

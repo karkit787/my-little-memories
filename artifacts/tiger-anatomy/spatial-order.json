@@ -1,0 +1,635 @@
+[
+  {
+    "id": "shelf-0-rear",
+    "bounds": {
+      "x": 37,
+      "depth": 3,
+      "elevation": 0,
+      "width": 52,
+      "length": 2,
+      "height": 72
+    }
+  },
+  {
+    "id": "shelf-0-board-1",
+    "bounds": {
+      "x": 37,
+      "depth": 3,
+      "elevation": 5,
+      "width": 52,
+      "length": 20,
+      "height": 3
+    },
+    "after": [
+      "shelf-0-rear"
+    ]
+  },
+  {
+    "id": "album:botanical-garden",
+    "bounds": {
+      "x": 48,
+      "depth": 8,
+      "elevation": 8,
+      "width": 9,
+      "length": 7,
+      "height": 21
+    },
+    "after": [
+      "shelf-0-board-1"
+    ]
+  },
+  {
+    "id": "shelf-plant",
+    "bounds": {
+      "x": 69,
+      "depth": 11,
+      "elevation": 8,
+      "width": 9,
+      "length": 7,
+      "height": 10
+    },
+    "after": [
+      "shelf-0-board-1"
+    ]
+  },
+  {
+    "id": "shelf-0-board-1-lip",
+    "bounds": {
+      "x": 37,
+      "depth": 22.2,
+      "elevation": 5,
+      "width": 52,
+      "length": 0.8,
+      "height": 3.4
+    },
+    "after": [
+      "shelf-0-board-1",
+      "album:botanical-garden",
+      "shelf-plant"
+    ]
+  },
+  {
+    "id": "desk-leg-far",
+    "bounds": {
+      "x": 6,
+      "depth": 23,
+      "elevation": 0,
+      "width": 34,
+      "length": 10,
+      "height": 35
+    }
+  },
+  {
+    "id": "shelf-0-board-0",
+    "bounds": {
+      "x": 37,
+      "depth": 3,
+      "elevation": 37,
+      "width": 52,
+      "length": 20,
+      "height": 3
+    },
+    "after": [
+      "shelf-0-board-1-lip"
+    ]
+  },
+  {
+    "id": "album:kyoto-autumn",
+    "bounds": {
+      "x": 46,
+      "depth": 8,
+      "elevation": 40,
+      "width": 9,
+      "length": 8,
+      "height": 22
+    },
+    "after": [
+      "shelf-0-board-0"
+    ]
+  },
+  {
+    "id": "album:summer-coast",
+    "bounds": {
+      "x": 58,
+      "depth": 8,
+      "elevation": 40,
+      "width": 10,
+      "length": 7,
+      "height": 24
+    },
+    "after": [
+      "shelf-0-board-0"
+    ]
+  },
+  {
+    "id": "shelf-0-board-0-lip",
+    "bounds": {
+      "x": 37,
+      "depth": 22.2,
+      "elevation": 37,
+      "width": 52,
+      "length": 0.8,
+      "height": 3.4
+    },
+    "after": [
+      "shelf-0-board-0",
+      "album:kyoto-autumn",
+      "album:summer-coast"
+    ]
+  },
+  {
+    "id": "shelf-1-rear",
+    "bounds": {
+      "x": 93,
+      "depth": 3,
+      "elevation": 0,
+      "width": 52,
+      "length": 2,
+      "height": 72
+    }
+  },
+  {
+    "id": "chair-seat",
+    "bounds": {
+      "x": 36.201238971689776,
+      "depth": 39.66719489885578,
+      "elevation": 0,
+      "width": 51.59752205662045,
+      "length": 56.66561020228845,
+      "height": 19
+    }
+  },
+  {
+    "id": "pc",
+    "bounds": {
+      "x": 7,
+      "depth": 136,
+      "elevation": 0,
+      "width": 23,
+      "length": 20,
+      "height": 30
+    },
+    "after": []
+  },
+  {
+    "id": "desk-leg-near",
+    "bounds": {
+      "x": 6,
+      "depth": 159,
+      "elevation": 0,
+      "width": 34,
+      "length": 10,
+      "height": 35
+    }
+  },
+  {
+    "id": "desktop",
+    "bounds": {
+      "x": 3,
+      "depth": 20,
+      "elevation": 35,
+      "width": 40,
+      "length": 158,
+      "height": 4
+    },
+    "after": [
+      "desk-leg-far",
+      "desk-leg-near",
+      "pc"
+    ]
+  },
+  {
+    "id": "photo",
+    "bounds": {
+      "x": 6,
+      "depth": 25,
+      "elevation": 39,
+      "width": 4,
+      "length": 16,
+      "height": 11
+    },
+    "after": [
+      "desktop"
+    ]
+  },
+  {
+    "id": "riser-leg-far",
+    "bounds": {
+      "x": 4,
+      "depth": 50,
+      "elevation": 39,
+      "width": 11,
+      "length": 3,
+      "height": 9
+    },
+    "after": [
+      "desktop"
+    ]
+  },
+  {
+    "id": "shelf-0-top",
+    "bounds": {
+      "x": 37,
+      "depth": 3,
+      "elevation": 69,
+      "width": 52,
+      "length": 20,
+      "height": 3
+    },
+    "after": [
+      "shelf-0-board-0-lip"
+    ]
+  },
+  {
+    "id": "shelf-0-near",
+    "bounds": {
+      "x": 86,
+      "depth": 3,
+      "elevation": 0,
+      "width": 3,
+      "length": 20,
+      "height": 72
+    },
+    "after": [
+      "shelf-0-top"
+    ]
+  },
+  {
+    "id": "chair-far-arm",
+    "bounds": {
+      "x": 41.07563073148759,
+      "depth": 45.66172441638999,
+      "elevation": 16,
+      "width": 23.95877419880142,
+      "length": 14.329406722032196,
+      "height": 19
+    },
+    "after": [
+      "chair-seat",
+      "desktop"
+    ]
+  },
+  {
+    "id": "keyboard",
+    "bounds": {
+      "x": 23,
+      "depth": 85,
+      "elevation": 39,
+      "width": 10,
+      "length": 34,
+      "height": 3
+    },
+    "after": [
+      "desktop"
+    ]
+  },
+  {
+    "id": "shelf-1-board-1",
+    "bounds": {
+      "x": 93,
+      "depth": 3,
+      "elevation": 5,
+      "width": 52,
+      "length": 20,
+      "height": 3
+    },
+    "after": [
+      "shelf-1-rear"
+    ]
+  },
+  {
+    "id": "album:film-roll-04",
+    "bounds": {
+      "x": 106,
+      "depth": 8,
+      "elevation": 8,
+      "width": 10,
+      "length": 7,
+      "height": 24
+    },
+    "after": [
+      "shelf-1-board-1"
+    ]
+  },
+  {
+    "id": "shelf-frame",
+    "bounds": {
+      "x": 116,
+      "depth": 9,
+      "elevation": 8,
+      "width": 12,
+      "length": 3,
+      "height": 5
+    },
+    "after": [
+      "shelf-1-board-1"
+    ]
+  },
+  {
+    "id": "chair-back",
+    "bounds": {
+      "x": 66.14809473091361,
+      "depth": 42.91464008635038,
+      "elevation": 19,
+      "width": 20.937265182736,
+      "length": 37.15514724887364,
+      "height": 52
+    },
+    "after": [
+      "chair-seat",
+      "chair-far-arm"
+    ]
+  },
+  {
+    "id": "shelf-duck",
+    "bounds": {
+      "x": 129,
+      "depth": 12,
+      "elevation": 8,
+      "width": 8,
+      "length": 7,
+      "height": 8
+    },
+    "after": [
+      "shelf-1-board-1"
+    ]
+  },
+  {
+    "id": "shelf-1-board-1-lip",
+    "bounds": {
+      "x": 93,
+      "depth": 22.2,
+      "elevation": 5,
+      "width": 52,
+      "length": 0.8,
+      "height": 3.4
+    },
+    "after": [
+      "shelf-1-board-1",
+      "album:film-roll-04",
+      "shelf-duck",
+      "shelf-frame"
+    ]
+  },
+  {
+    "id": "shelf-1-board-0",
+    "bounds": {
+      "x": 93,
+      "depth": 3,
+      "elevation": 37,
+      "width": 52,
+      "length": 20,
+      "height": 3
+    },
+    "after": [
+      "shelf-1-board-1-lip"
+    ]
+  },
+  {
+    "id": "album:sunday-mornings",
+    "bounds": {
+      "x": 102,
+      "depth": 8,
+      "elevation": 40,
+      "width": 10,
+      "length": 9,
+      "height": 23
+    },
+    "after": [
+      "shelf-1-board-0"
+    ]
+  },
+  {
+    "id": "album:cabin-winter",
+    "bounds": {
+      "x": 115,
+      "depth": 8,
+      "elevation": 40,
+      "width": 9,
+      "length": 8,
+      "height": 22
+    },
+    "after": [
+      "shelf-1-board-0"
+    ]
+  },
+  {
+    "id": "shelf-1-board-0-lip",
+    "bounds": {
+      "x": 93,
+      "depth": 22.2,
+      "elevation": 37,
+      "width": 52,
+      "length": 0.8,
+      "height": 3.4
+    },
+    "after": [
+      "shelf-1-board-0",
+      "album:sunday-mornings",
+      "album:cabin-winter"
+    ]
+  },
+  {
+    "id": "shelf-1-top",
+    "bounds": {
+      "x": 93,
+      "depth": 3,
+      "elevation": 69,
+      "width": 52,
+      "length": 20,
+      "height": 3
+    },
+    "after": [
+      "shelf-1-board-0-lip"
+    ]
+  },
+  {
+    "id": "chair-near-arm",
+    "bounds": {
+      "x": 55.31141323914059,
+      "depth": 77.63581543388102,
+      "elevation": 16,
+      "width": 23.95877419880142,
+      "length": 14.32940672203219,
+      "height": 19
+    },
+    "after": [
+      "chair-back"
+    ]
+  },
+  {
+    "id": "mouse",
+    "bounds": {
+      "x": 23,
+      "depth": 123,
+      "elevation": 39,
+      "width": 9,
+      "length": 8,
+      "height": 3
+    },
+    "after": [
+      "desktop"
+    ]
+  },
+  {
+    "id": "shelf-1-near",
+    "bounds": {
+      "x": 142,
+      "depth": 3,
+      "elevation": 0,
+      "width": 3,
+      "length": 20,
+      "height": 72
+    },
+    "after": [
+      "shelf-1-top"
+    ]
+  },
+  {
+    "id": "riser-leg-near",
+    "bounds": {
+      "x": 4,
+      "depth": 153,
+      "elevation": 39,
+      "width": 11,
+      "length": 3,
+      "height": 9
+    },
+    "after": [
+      "desktop"
+    ]
+  },
+  {
+    "id": "monitor-shelf",
+    "bounds": {
+      "x": 3,
+      "depth": 46,
+      "elevation": 48,
+      "width": 13,
+      "length": 114,
+      "height": 3
+    },
+    "after": [
+      "riser-leg-far",
+      "riser-leg-near"
+    ]
+  },
+  {
+    "id": "figurine",
+    "bounds": {
+      "x": 6,
+      "depth": 50,
+      "elevation": 51,
+      "width": 7,
+      "length": 7,
+      "height": 8
+    },
+    "after": [
+      "monitor-shelf"
+    ]
+  },
+  {
+    "id": "duck",
+    "bounds": {
+      "x": 6,
+      "depth": 61,
+      "elevation": 51,
+      "width": 7,
+      "length": 7,
+      "height": 7
+    },
+    "after": [
+      "monitor-shelf"
+    ]
+  },
+  {
+    "id": "monitor",
+    "bounds": {
+      "x": 6,
+      "depth": 72,
+      "elevation": 51,
+      "width": 8,
+      "length": 60,
+      "height": 40
+    },
+    "after": [
+      "monitor-shelf"
+    ]
+  },
+  {
+    "id": "lamp",
+    "bounds": {
+      "x": 6,
+      "depth": 130,
+      "elevation": 51,
+      "width": 7,
+      "length": 17,
+      "height": 35
+    },
+    "after": [
+      "monitor-shelf"
+    ]
+  },
+  {
+    "id": "plant",
+    "bounds": {
+      "x": 6,
+      "depth": 146,
+      "elevation": 51,
+      "width": 7,
+      "length": 9,
+      "height": 10
+    },
+    "after": [
+      "monitor-shelf"
+    ]
+  },
+  {
+    "id": "laptop",
+    "bounds": {
+      "x": 18,
+      "depth": 134,
+      "elevation": 39,
+      "width": 15,
+      "length": 22,
+      "height": 3
+    },
+    "after": [
+      "desktop"
+    ]
+  },
+  {
+    "id": "fan",
+    "bounds": {
+      "x": 154,
+      "depth": 18,
+      "elevation": 0,
+      "width": 16,
+      "length": 14,
+      "height": 63
+    }
+  },
+  {
+    "id": "wardrobe",
+    "bounds": {
+      "x": 176,
+      "depth": 3,
+      "elevation": 0,
+      "width": 50,
+      "length": 28,
+      "height": 108
+    }
+  },
+  {
+    "id": "tiger",
+    "bounds": {
+      "x": 130.62000000000006,
+      "depth": 132.228,
+      "elevation": 0,
+      "width": 14,
+      "length": 14,
+      "height": 24
+    },
+    "after": []
+  }
+]

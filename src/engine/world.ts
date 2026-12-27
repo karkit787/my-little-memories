@@ -131,10 +131,10 @@ export const shelfDecorations = [
   attach('shelf-frame',shelfSurfaces[1][1],20,4,12,3,5),
 ];
 
-export const ISO_SIZE = { width: 780, height: 600 };
-export const ISO_SCALE = 1.56;
+export const ISO_SIZE = { width: 520, height: 400 };
+export const ISO_SCALE = 1.04;
 export function projectIso(x: number, depth: number, elevation = 0) {
-  return { x: Math.round(382 + (x - depth) * ISO_SCALE), y: Math.round(212 + (x + depth) * ISO_SCALE / 2 - elevation * ISO_SCALE) };
+  return { x: Math.round(255 + (x - depth) * ISO_SCALE), y: Math.round(141 + (x + depth) * ISO_SCALE / 2 - elevation * ISO_SCALE) };
 }
 
 /** Map shared simulation anchors to their physical supports. */
