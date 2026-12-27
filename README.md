@@ -14,7 +14,7 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to explore the bedroom. Set a strong MEDIA_ACCESS_PASSWORD in .env.local to unlock private albums and videos. A signed HttpOnly session cookie remembers media access for up to 30 days. Spotify uses its own authorisation. The About panel, privacy policy and terms are public.
+Open [http://localhost:3000](http://localhost:3000) to explore the bedroom. Set a strong MEDIA_ACCESS_PASSWORD in .env.local to unlock configuration diagnostics. A signed HttpOnly session cookie remembers media access for up to 30 days. Spotify uses its own authorisation. The About panel, privacy policy and terms are public.
 
 Little Memories includes TigerOS, TigerTube, Tigerfy, and a dynamic pixel-art bedroom.
 
@@ -24,7 +24,7 @@ Little Memories includes TigerOS, TigerTube, Tigerfy, and a dynamic pixel-art be
 - Tigerfy includes an independently authenticated Spotify source using the official Web Playback SDK and supported Web API operations. Spotify is optional and requires developer credentials, Premium and eligible accounts. See [the Spotify Developer Policy](https://developer.spotify.com/policy) and [TigerOS setup](TIGEROS.md).
 - Copy `.env.example` to `.env.local` if configuring the optional private Google Drive photo and video provider. Do not put secrets in public environment variables.
 
-For self-hosting, run `npm run build` then `npm run start` in a Node.js environment or existing Docker host. Use HTTPS and set a strong shared media password. The bedroom and legal pages are public, while private media endpoints require a valid session. Spotify sessions remain independently authorised per browser.
+For self-hosting, run `npm run build` then `npm run start` in a Node.js environment or existing Docker host. Use HTTPS and set a strong shared media password. The bedroom, albums, videos and legal pages are public. Configuration diagnostics and administrative synchronisation require a valid session. Spotify sessions remain independently authorised per browser.
 
 ## Spotify sessions on Vercel
 
@@ -53,4 +53,16 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Google Drive libraries
 
-Set DRIVE_CLIENT_ID, DRIVE_CLIENT_SECRET, DRIVE_REFRESH_TOKEN, DRIVE_IMAGE_FOLDER_ID, DRIVE_VIDEO_FOLDER_ID and MEDIA_ACCESS_PASSWORD in .env.local and the Vercel project environment. Use a refresh token granted drive.readonly access. Images contains immediate album folders; Videos contains videos and optional category folders. Open Albums or TigerTube and unlock with the shared password. Refresh library rescans Drive; metadata expires after five minutes. Albums beyond six appear on additional shelf pages. See TIGEROS.md for details.
+Set DRIVE_CLIENT_ID, DRIVE_CLIENT_SECRET, DRIVE_REFRESH_TOKEN, DRIVE_IMAGE_FOLDER_ID, DRIVE_VIDEO_FOLDER_ID and MEDIA_ACCESS_PASSWORD in .env.local and the Vercel project environment. Use a refresh token granted drive.readonly access. Images contains immediate album folders; Videos contains videos and optional category folders. Open Albums or TigerTube to browse the configured library. The shared password unlocks configuration diagnostics. Refresh library reconciles Drive; the shared index updates through change notifications and periodic reconciliation. Albums beyond six appear on additional shelf pages. See TIGEROS.md for details.
+
+## Google Drive synchronisation
+
+The Images and Videos providers share a durable metadata snapshot in the existing Upstash Redis database, under a Drive-specific namespace derived from the configured root IDs. Spotify sessions retain their separate encrypted namespace. The snapshot contains file metadata, parent IDs, the change cursor and a content version. Media bytes remain in Drive. A Redis lease and atomic Lua commit prevent concurrent workers from publishing an older cursor. Incremental changes are paginated, and new or moved-in folders are traversed once. A full reconciliation runs daily or on explicit refresh; invalid cursors also trigger a fresh snapshot.
+
+Configure the existing Upstash REST URL and token alongside the existing Drive OAuth variables. Set DRIVE_WEBHOOK_URL to the canonical production HTTPS URL ending in /api/drive/webhook and CRON_SECRET to a strong random value. Keep both server-side. The initial library request or Sync Now registers a six-day changes.watch channel, and the worker renews it two days before expiration. The webhook validates channel identifiers and verification tokens, durably marks pending work and uses Next.js after() to attempt processing. The pending signal survives an interrupted invocation. A daily Vercel Cron invokes /api/drive/sync; authenticated visible browsers check the version every 20 seconds and also help drain pending changes. Visitors retain the existing five-minute refresh behaviour. The worker checks the changes feed at least every five minutes while requests continue.
+
+Vercel Hobby Cron supports daily execution, with timing within the scheduled hour. See https://vercel.com/docs/schedules/cron-jobs and https://developers.google.com/workspace/drive/api/guides/push. Typical changes arrive within a few seconds to 20–30 seconds for an authenticated visible browser, with longer delays possible during rate limits, cold starts or missed notifications. With no active browser, a failed webhook attempt can wait until the next daily job. No additional paid service is required. Upstash free-tier request, storage and command payload limits apply; the current metadata snapshot is intended for a personal-sized library. If the snapshot outgrows the Redis value or request limit, partition the index before increasing library size.
+
+Open TigerOS configuration diagnostics and select Sync Now to recover from a missed notification or stale snapshot. Check the webhook expiration, pending status and last successful sync. If registration fails, verify the exact public HTTPS endpoint, deployment protection settings and the read-only Drive OAuth grant. If Redis is unavailable, retry after storage recovers; Drive failures retain the last committed metadata. With no Redis configuration, the previous five-minute in-memory discovery remains available. Every media stream checks current Drive ancestry, including the requested album, so removed or moved-out files fail closed. Current visitor access to library content is preserved; the sync status and administrative controls require the existing diagnostic session.
+
+Run node artifacts/verify-drive-sync.cjs for isolated sync fixtures, and npm run build for the production build.

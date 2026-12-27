@@ -191,7 +191,7 @@ function Bedroom(){
 
       {/* Tactile Scrapbook Modal */}
       <ScrapbookModal
-        album={activeAlbum}
+        album={albums.find(album => album.id === activeAlbum?.id) ?? null}
         originRect={originRect}
         onClose={() => setActiveAlbum(null)}
       />

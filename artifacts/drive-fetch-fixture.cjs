@@ -54,10 +54,24 @@ global.fetch = async (input, options) => {
     }
     return new Response(png,{headers:{'content-type':'image/png'}});
   }
+  if(u.pathname.endsWith('/changes/startPageToken')) return Response.json({startPageToken:'1'});
+  if(u.pathname.endsWith('/changes/watch')) {
+    const channel=JSON.parse(options.body);
+    return Response.json({...channel,resourceId:'fixture-resource'});
+  }
+  if(u.pathname.endsWith('/changes')) return Response.json({newStartPageToken:'1',changes:[]});
+  if(u.pathname.endsWith('/channels/stop')) return new Response(null,{status:204});
   if(u.searchParams.has('q')) {
     const id = u.searchParams.get('q').split("'")[1];
     const files = id==='images' ? Array.from({length:15},(_,i)=>folder('album'+String(i).padStart(2,'0'),'Album '+i)) : id==='videos' ? [video,folder('category','Trips')] : id==='category' ? [{...video,id:'video2',name:'Trip.mp4'}] : id==='album14' ? [] : [photo(id+'-photo')];
-    return Response.json({files});
+    return Response.json({files:files.map(file=>({...file,parents:[id]}))});
   }
-  return Response.json(folder(u.pathname.split('/').pop(),'Root'));
+  const id=u.pathname.split('/').pop();
+  if(id==='video1')return Response.json({...video,parents:['videos']});
+  if(id==='video2')return Response.json({...video,id,parents:['category']});
+  if(id==='category')return Response.json({...folder(id,'Trips'),parents:['videos']});
+  if(/^album\d+-photo$/.test(id))return Response.json({...photo(id),parents:[id.replace('-photo','')]});
+  if(/^album\d+$/.test(id))return Response.json({...folder(id,id),parents:['images']});
+  if(['images','videos'].includes(id))return Response.json(folder(id,'Root'));
+  return new Response(null,{status:404});
 };

@@ -2,6 +2,8 @@ import { connection } from 'next/server';
 import { MOCK_VIDEOS } from '@/data/videoLibrary';
 import { driveEnabled, driveLibrary, driveError } from '@/data/driveMedia';
 
+export const maxDuration = 300;
+
 export async function GET(request: Request) {
   await connection();
   if(!driveEnabled())return Response.json(MOCK_VIDEOS,{headers:{'Cache-Control':'private, no-store'}});

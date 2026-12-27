@@ -1,4 +1,4 @@
-import { computeRoomGeometry, RoomGeometry } from './geometry';
+import { computeRoomGeometry, ROOM_SIZE, RoomGeometry } from './geometry';
 import { buildNavGraph } from './navigation';
 import { PALETTE, TimeTheme } from './palette';
 import { AtmosphereFrame } from './atmosphere';
@@ -28,7 +28,7 @@ import {
 } from './tigerFsm';
 import { InteractiveHitbox, PixelSprite, TimeOfDay } from './types';
 
-export const DESKTOP_SIZE = { width: 400, height: 225 } as const;
+export const DESKTOP_SIZE = ROOM_SIZE;
 
 export interface AlbumVisualItem {
   id: string;
@@ -334,22 +334,50 @@ function drawWalnutDeskSetup(
   drawSprite(ctx, CLOSED_LAPTOP, dx + 114, dy);
 }
 
-function drawDoorAndWardrobe(
+/** A one-pixel bevel reads as an inset panel without a heavy outline. */
+function drawRecessedPanel(
   ctx: CanvasRenderingContext2D,
-  x: number,
-  floorY: number
+  x: number, y: number, width: number, height: number
 ): void {
-  fillPx(ctx, x, 24, 24, floorY - 24, PALETTE.ink);
-  fillPx(ctx, x + 1, 25, 22, floorY - 25, PALETTE.wallBright);
-  fillPx(ctx, x + 4, 32, 16, 42, PALETTE.wallShadow);
-  fillPx(ctx, x + 5, 33, 14, 40, PALETTE.wallBase);
-  fillPx(ctx, x + 4, 82, 16, 48, PALETTE.wallShadow);
-  fillPx(ctx, x + 5, 83, 14, 46, PALETTE.wallBase);
-  fillPx(ctx, x + 3, 90, 2, 2, PALETTE.metalDark);
+  fillPx(ctx, x, y, width, height, PALETTE.wallShadow);
+  fillPx(ctx, x, y, width, 1, PALETTE.wallDeep);
+  fillPx(ctx, x, y + 1, 1, height - 2, PALETTE.wallDeep);
+  fillPx(ctx, x + 1, y + height - 1, width - 1, 1, PALETTE.wallBright);
+  fillPx(ctx, x + width - 1, y + 1, 1, height - 2, PALETTE.wallBright);
+  fillPx(ctx, x + 2, y + 2, width - 4, height - 4, PALETTE.wallBase);
+}
 
-  fillPx(ctx, x + 24, 12, 16, floorY - 12, PALETTE.ink);
-  fillPx(ctx, x + 25, 13, 14, floorY - 13, PALETTE.wallBright);
-  fillPx(ctx, x + 25, floorY - 6, 14, 6, PALETTE.walnutDeep);
+function drawDoor(
+  ctx: CanvasRenderingContext2D,
+  geo: RoomGeometry
+): void {
+  const { door, floorY } = geo;
+  const trimShade = '#A99B87';
+
+  // Closed front-facing bedroom door. The casing meets the floor and
+  // interrupts the baseboard, with equal jambs and a matching top trim.
+  const dx = door.x;
+  const dy = door.y;
+  const dw = door.width;
+  const dh = door.height;
+  fillPx(ctx, dx, dy, dw, dh, trimShade);
+  fillPx(ctx, dx + 1, dy + 1, dw - 2, dh - 1, PALETTE.wallBright);
+  fillPx(ctx, dx + 2, dy + 2, dw - 4, dh - 2, PALETTE.wallBase);
+  fillPx(ctx, dx + 3, dy + 3, dw - 6, dh - 3, PALETTE.wallDeep);
+  fillPx(ctx, dx + 4, dy + 4, dw - 8, dh - 5, PALETTE.wallBright);
+  fillPx(ctx, dx + 5, dy + 5, dw - 10, dh - 7, PALETTE.wallBase);
+  // Recessed upper and lower panels leave a solid lock rail in the middle.
+  drawRecessedPanel(ctx, dx + 9, dy + 11, dw - 18, 40);
+  drawRecessedPanel(ctx, dx + 9, dy + 65, dw - 18, dh - 75);
+  // A warm-metal lever and escutcheon sit at roughly half door height.
+  const handleX = dx + dw - 11;
+  const handleY = dy + 58;
+  fillPx(ctx, handleX, handleY - 2, 3, 6, '#A18C70');
+  fillPx(ctx, handleX - 5, handleY, 7, 2, '#A18C70');
+  fillPx(ctx, handleX - 5, handleY, 6, 1, '#DEC9A8');
+  fillPx(ctx, handleX + 1, handleY + 2, 1, 1, PALETTE.inkSoft);
+  // Narrow door clearance at the threshold, with no raised floor block.
+  fillPx(ctx, dx + 4, floorY - 1, dw - 8, 1, trimShade);
 }
 
 function drawTiger(
@@ -594,8 +622,8 @@ export function renderMemoryRoom(
     );
     drawSprite(ctx, STANDING_FAN.frames[fanFrame], 144, 118);
 
-    // White panelled door & wardrobe on far right
-    drawDoorAndWardrobe(ctx, 360, floorY);
+    // White panelled door on far right
+    drawDoor(ctx, geo);
 
     // Walnut standing desk + full PC/keyboard/mouse/monitor setup
     drawWalnutDeskSetup(

@@ -1,10 +1,11 @@
+import { durableDrive, libraryFiles, liveFile } from './driveSync';
 import type { MemoryVideo } from './videoLibrary';
 
 const API = 'https://www.googleapis.com/drive/v3/files';
 const FOLDER = 'application/vnd.google-apps.folder';
 export const driveEnabled = () => Boolean(process.env.DRIVE_VIDEO_FOLDER_ID || process.env.DRIVE_IMAGE_FOLDER_ID || process.env.DRIVE_CLIENT_ID || process.env.DRIVE_CLIENT_SECRET || process.env.DRIVE_REFRESH_TOKEN);
 export const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
-export type DriveFile = { id: string; name: string; mimeType: string; createdTime?: string; modifiedTime?: string; thumbnailLink?: string; imageMediaMetadata?: { time?: string }; videoMediaMetadata?: { durationMillis?: string }; capabilities?: { canDownload?: boolean }; trashed?: boolean };
+export type DriveFile = { id: string; name: string; mimeType: string; createdTime?: string; modifiedTime?: string; thumbnailLink?: string; imageMediaMetadata?: { time?: string }; videoMediaMetadata?: { durationMillis?: string }; capabilities?: { canDownload?: boolean }; trashed?: boolean; parents?: string[] };
 type Entry = { video: MemoryVideo; file: DriveFile };
 let token: { value: string; expires: number } | undefined;
 let refreshing: Promise<string> | undefined;
@@ -52,7 +53,7 @@ export async function listDriveChildren(id: string) {
   const files: DriveFile[] = [];
   let page: string | undefined;
   do {
-    const params = new URLSearchParams({ q: "'" + id + "' in parents and trashed = false", fields: 'nextPageToken,files(id,name,mimeType,createdTime,modifiedTime,thumbnailLink,imageMediaMetadata(time),videoMediaMetadata(durationMillis),capabilities(canDownload))', pageSize: '1000', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' });
+    const params = new URLSearchParams({ q: "'" + id + "' in parents and trashed = false", fields: 'nextPageToken,files(id,name,mimeType,parents,createdTime,modifiedTime,thumbnailLink,imageMediaMetadata(time),videoMediaMetadata(durationMillis),capabilities(canDownload))', pageSize: '1000', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' });
     if (page) params.set('pageToken', page);
     const response = await driveFetch(API + '?' + params);
     if (!response.ok) throw new Error('Google Drive listing failed (HTTP ' + response.status + ').');
@@ -63,8 +64,9 @@ export async function listDriveChildren(id: string) {
   return files;
 }
 
-async function discover(): Promise<Entry[]> {
-  const folder = await validateDriveFolder(process.env.DRIVE_VIDEO_FOLDER_ID, 'Videos');
+async function discover(force = false): Promise<Entry[]> {
+  const stored = durableDrive() ? await libraryFiles(force) : null;
+  const folder = stored ? process.env.DRIVE_VIDEO_FOLDER_ID! : await validateDriveFolder(process.env.DRIVE_VIDEO_FOLDER_ID, 'Videos');
   const entries: Entry[] = [];
   const pending = [{ id: folder, category: 'Everyday' }];
   const seen = new Set<string>();
@@ -72,11 +74,11 @@ async function discover(): Promise<Entry[]> {
     const current = pending.shift()!;
     if (seen.has(current.id)) continue;
     seen.add(current.id);
-    for (const file of await listDriveChildren(current.id)) {
+    for (const file of (stored ? stored.filter(file => file.parents?.includes(current.id)) : await listDriveChildren(current.id))) {
       if (file.mimeType === FOLDER) pending.push({ id: file.id, category: file.name });
       else if (file.mimeType.startsWith('video/') && file.capabilities?.canDownload !== false) {
         const src = '/api/media/' + encodeURIComponent(file.id);
-        entries.push({ file, video: { id: file.id, title: file.name, category: current.category, date: (file.createdTime || file.modifiedTime || '').slice(0, 10), duration: Number(file.videoMediaMetadata?.durationMillis || 0) / 1000, src, thumbnail: file.thumbnailLink ? src + '?thumbnail=1' : undefined, description: '' } });
+        entries.push({ file, video: { id: file.id, title: file.name, category: current.category, date: (file.createdTime || file.modifiedTime || '').slice(0, 10), duration: Number(file.videoMediaMetadata?.durationMillis || 0) / 1000, src, thumbnail: file.thumbnailLink ? src + '?thumbnail=1&v=' + encodeURIComponent(file.modifiedTime || '') : undefined, description: '' } });
       }
     }
   }
@@ -84,6 +86,7 @@ async function discover(): Promise<Entry[]> {
 }
 
 export async function driveLibrary(force = false): Promise<Entry[]> {
+  if (durableDrive()) return discover(force);
   if (!force && cached && cached.expires > Date.now()) return cached.entries;
   if (!syncing) syncing = discover().then(entries => { cached = { entries, expires: Date.now() + 300000 }; return entries; }).finally(() => { syncing = undefined; });
   return syncing;
@@ -112,9 +115,9 @@ export async function serveDriveFile(request: Request, file: DriveFile) {
 }
 
 export async function serveDriveVideo(request: Request, id: string) {
-  const entry = (await driveLibrary()).find(item => item.file.id === id);
-  if (!entry) return new Response('Video not found', { status: 404, headers: privateHeaders });
-  return serveDriveFile(request, entry.file);
+  const file = await liveFile(id, process.env.DRIVE_VIDEO_FOLDER_ID!);
+  if (!file || !file.mimeType.startsWith('video/')) return new Response(null, {status:404,headers:privateHeaders});
+  return serveDriveFile(request, file);
 }
 
 export function driveError(error: unknown) {

@@ -66,6 +66,7 @@ export function ScrapbookModal({
     return result;
   }, [album, isMobile]);
 
+  if (lightboxPhoto && !album?.photos.some(photo => photo.id === lightboxPhoto.id)) setLightboxPhoto(null);
   const totalPages = spreads.length;
   if (totalPages > 0 && pageIndex >= totalPages) setPageIndex(totalPages - 1);
 
@@ -280,7 +281,7 @@ export function ScrapbookModal({
 
       <PhotoLightbox
         photos={album?.photos ?? []}
-        activePhoto={lightboxPhoto}
+        activePhoto={album?.photos.find(photo => photo.id === lightboxPhoto?.id) ?? null}
         onClose={() => setLightboxPhoto(null)}
         onSelect={(p) => setLightboxPhoto(p)}
       />

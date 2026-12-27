@@ -3,6 +3,8 @@ import { MOCK_ALBUMS } from '@/data/mockAlbums';
 import { driveAlbums } from '@/data/driveAlbums';
 import { driveEnabled, driveError, privateHeaders } from '@/data/driveMedia';
 
+export const maxDuration = 300;
+
 export async function GET(request: Request) {
   await connection();
   try {

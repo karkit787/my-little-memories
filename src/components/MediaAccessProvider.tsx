@@ -24,7 +24,8 @@ export function MediaAccessProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const pending = useRef<((authenticated: boolean) => void)[]>([]);
   const current = useRef<Promise<Album[] | null> | null>(null);
-  const lastRead = useRef(0);
+  const version = useRef<string | null>(null);
+  const lastFallback = useRef(0);
 
   const read = useCallback(function readLibrary(force = false): Promise<Album[] | null> {
     if (current.current) return force ? current.current.then(() => readLibrary(true)) : current.current;
@@ -38,11 +39,9 @@ export function MediaAccessProvider({ children }: { children: ReactNode }) {
         setLibraryError('');
         return albums;
       } catch (err) {
-        setAlbums([]);
         setLibraryError(err instanceof Error ? err.message : 'The albums are temporarily unavailable.');
-        return [];
+        return null;
       } finally {
-        lastRead.current = Date.now();
         setChecking(false);
       }
     })();
@@ -52,21 +51,59 @@ export function MediaAccessProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    lastFallback.current = Date.now();
     void read();
     void checkSession().catch(() => setAuthenticated(false));
-    const revalidate = () => {
-      if (!document.hidden && Date.now() - lastRead.current >= 300000) void read();
+  }, [read]);
+
+  useEffect(() => {
+
+    let active = true, busy = false;
+    const revalidate = async () => {
+      if (document.hidden || busy) return;
+      if (!authenticated) {
+        if (Date.now() - lastFallback.current >= 300000) {
+          lastFallback.current = Date.now();
+          if(await read()) window.dispatchEvent(new Event('drive-library-updated'));
+        }
+        return;
+      }
+      busy = true;
+      try {
+        const response = await fetch('/api/drive/status', {cache:'no-store'});
+        if (response.status === 401) { if (active) setAuthenticated(false); return; }
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!active) return;
+        if (!data.version) {
+          if (Date.now() - lastFallback.current >= 300000) {
+            lastFallback.current = Date.now();
+            if(await read()) window.dispatchEvent(new Event('drive-library-updated'));
+          }
+          return;
+        }
+        if (data.version === version.current) return;
+        const albums = await read();
+        if (!active || !albums) return;
+        version.current = data.version;
+        window.dispatchEvent(new Event('drive-library-updated'));
+      } catch { /* retain current library during outages */ }
+      finally { busy = false; }
     };
-    const timer = window.setInterval(revalidate, 300000);
+    const manualSync = () => { void read(); };
+    window.addEventListener('drive-sync-completed', manualSync);
+    void revalidate();
+    const timer = window.setInterval(revalidate, 20000);
     window.addEventListener('focus', revalidate);
     document.addEventListener('visibilitychange', revalidate);
     return () => {
+      active = false;
+      window.removeEventListener('drive-sync-completed', manualSync);
       window.clearInterval(timer);
       window.removeEventListener('focus', revalidate);
       document.removeEventListener('visibilitychange', revalidate);
     };
-  }, [read]);
-
+  }, [authenticated, read]);
   async function checkSession() {
     const session = await fetch('/api/media-session', { cache: 'no-store' });
     const valid = session.ok && Boolean((await session.json()).authenticated);
@@ -107,7 +144,7 @@ export function MediaAccessProvider({ children }: { children: ReactNode }) {
     if (response.ok) window.location.reload();
   }
 
-  return <Context.Provider value={{ albums, authenticated, checking, libraryError, refresh: () => read(true), unlock, lock }}>
+  return <Context.Provider value={{ albums, authenticated, checking, libraryError, refresh: async () => { const result = await read(true); if(result) window.dispatchEvent(new Event("drive-library-updated")); return result; }, unlock, lock }}>
     {children}
     {prompt && <div className="memory-lock-backdrop" onKeyDown={event => { if (event.key === 'Escape' && !busy) finish(false); }}>
       <section className="memory-lock scrapbook-paper pixel-box" role="dialog" aria-modal="true" aria-labelledby="memory-lock-title">
@@ -119,7 +156,7 @@ export function MediaAccessProvider({ children }: { children: ReactNode }) {
           {error && <p role="alert">{error}</p>}
           <div className="memory-lock-actions">
             <button type="button" onClick={() => finish(false)} disabled={busy}>Back</button>
-            <button type="submit" disabled={busy}>{busy ? 'Unlocking…' : 'Unlock diagnostics'}</button>
+            <button type="submit" disabled={busy}>{busy ? 'Unlockingâ€¦' : 'Unlock diagnostics'}</button>
           </div>
         </form>
       </section>

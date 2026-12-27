@@ -37,7 +37,9 @@ const marker = (await (await call('spotify/status', { headers: { Cookie: spotify
 try {
   assert.equal(await status(spotifyCookie), true);
   assert.equal(await mediaStatus(spotifyCookie), false);
-  assert.equal((await call('albums', { headers: { Cookie: spotifyCookie } })).status, 401);
+  assert.equal((await call('albums', { headers: { Cookie: spotifyCookie } })).status, 200);
+  assert.equal((await call('drive/status', { headers: { Cookie: spotifyCookie } })).status, 401);
+  assert.equal((await call('drive/webhook', { method:'POST' })).status,403);
   assert.equal((await call('configuration-diagnostics')).status, 401);
   assert.equal((await call('configuration-diagnostics', { headers: { Cookie: spotifyCookie } })).status, 401);
   assert.equal((await call('configuration-diagnostics', { headers: { Cookie: 'lm_media_session=forged' } })).status, 401);
@@ -63,6 +65,8 @@ try {
   assert.equal(deniedExchange.headers.get('location'), base+'/?spotify=failed&reason=TOKEN_EXCHANGE_INVALID_GRANT');
   assert.equal(await mediaStatus(mediaCookie), true);
   const both = spotifyCookie + '; ' + mediaCookie;
+  assert.equal((await call('drive/status', {headers:{Cookie:both}})).status,200);
+  assert.equal((await call('albums/album00/album01-photo')).status,404);
   assert.equal(await status(both), true);
   assert.equal(await mediaStatus(both), true);
   assert.equal((await (await call('albums', { headers: { Cookie: both } })).json()).length, 15);

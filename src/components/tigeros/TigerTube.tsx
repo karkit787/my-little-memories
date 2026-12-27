@@ -19,6 +19,8 @@ export function TigerTube({ visible = true }: { visible?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [libraryVersion, setLibraryVersion] = useState(0);
+  const lastRevision = useRef(0);
   const [library, setLibrary] = useState(EMPTY);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
@@ -38,11 +40,14 @@ export function TigerTube({ visible = true }: { visible?: boolean }) {
   }, []);
   useEffect(() => {
     const controller = new AbortController();
-    loadVideoLibrary(controller.signal, revision > 0).then(items => { setVideos(items); setLoading(false); }).catch(e => {
+    const force = revision !== lastRevision.current;
+    lastRevision.current = revision;
+    loadVideoLibrary(controller.signal, force).then(items => { setVideos(items); setError(""); setLoading(false); }).catch(e => {
       if (e.name !== 'AbortError') { setError(e.message); setLoading(false); }
     });
     return () => controller.abort();
-  }, [revision, visible]);
+  }, [revision, libraryVersion, visible]);
+  useEffect(() => { const update = () => setLibraryVersion(value => value + 1); window.addEventListener('drive-library-updated', update); return () => window.removeEventListener('drive-library-updated', update); }, []);
   useEffect(() => { if (!visible) player.current?.pause(); }, [visible]);
   const update = (fn: (current: LibraryState) => LibraryState) => {
     const next = fn(readState());
@@ -78,10 +83,11 @@ export function TigerTube({ visible = true }: { visible?: boolean }) {
     <div className="tt-layout"><aside className="tt-sidebar"><p>YOUR LIBRARY</p>{['Recently added','Continue watching','Favourites','Watch history'].map(item => <button key={item} className={section===item && !current ? 'pressed' : ''} onClick={() => {setSection(item); setSelected(null);}}>{item}</button>)}
       <p>PLAYLISTS</p>{Object.keys(library.playlists).map(name => <button key={name} onClick={() => {setSection('Playlist: '+name); setSelected(null);}}>{name}</button>)}
       <form onSubmit={e => {e.preventDefault(); const name = playlistName.trim(); if(name){update(s => ({...s, playlists:{...s.playlists,[name]:s.playlists[name] || []}})); setPlaylistName('');}}}><input aria-label="New playlist name" placeholder="New playlist" value={playlistName} onChange={e => setPlaylistName(e.target.value)}/><button>+</button></form>
-      <button onClick={() => {setError('');setLoading(true);setRevision(v=>v+1);}}>Refresh library</button>
+      <button onClick={() => {setError('');setLoading(!videos.length);setRevision(v=>v+1);}}>Refresh library</button>
       <div className="tt-sidebar-cat"><TigerMascot pose="loaf" size={66}/></div>
     </aside><main className="tt-content">
-      {loading ? <div className="tos-empty"><TigerMascot pose="walk" size={90}/><p>Tiger is fetching your memories…</p></div> : error ? <div className="tos-empty"><p>{error}</p><button onClick={() => {setError('');setLoading(true);setRevision(v=>v+1);}}>Try again</button></div> : current ? <div className={theatre ? 'tt-watch theatre' : 'tt-watch'}>
+      {error && videos.length > 0 && <p role="alert">{error}</p>}
+      {loading ? <div className="tos-empty"><TigerMascot pose="walk" size={90}/><p>Tiger is fetching your memories…</p></div> : error && !videos.length ? <div className="tos-empty"><p>{error}</p><button onClick={() => {setError('');setLoading(!videos.length);setRevision(v=>v+1);}}>Try again</button></div> : current ? <div className={theatre ? 'tt-watch theatre' : 'tt-watch'}>
         <button onClick={() => setSelected(null)}>← Browse videos</button>
         <video key={current.id} ref={player} src={current.src} controls playsInline preload="metadata" onLoadedMetadata={e => {e.currentTarget.currentTime = Math.min(library.progress[current.id] || 0, Math.max(0,e.currentTarget.duration-0.1)); e.currentTarget.playbackRate=speed;}} onTimeUpdate={e => {const time=e.currentTarget.currentTime; if (Math.abs(time-(readState().progress[current.id] || 0)) >= 1) update(s=>({...s,progress:{...s.progress,[current.id]:time}}));}} onPause={e=>{const time=e.currentTarget.currentTime;update(s=>({...s,progress:{...s.progress,[current.id]:time}}));}} onEnded={()=>update(s=>({...s,progress:{...s.progress,[current.id]:0}}))} onError={()=>setPlayerError(true)}/>
         {playerError && <p role="alert">Tiger couldn&apos;t play this file. Its codec may be unsupported.</p>}

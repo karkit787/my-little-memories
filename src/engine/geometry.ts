@@ -1,5 +1,7 @@
 import { MECH_KEYBOARD, WHITE_MOUSE } from './sprites/bedroom';
 
+export const ROOM_SIZE = { width: 400, height: 225 } as const;
+
 export interface RectBounds {
   x: number;
   y: number;
@@ -17,6 +19,7 @@ export interface RoomGeometry {
   width: number;
   height: number;
   floorY: number;
+  door: RectBounds;
   desk: {
     x: number;
     y: number;
@@ -72,8 +75,7 @@ export function projectWorldPoint(point: {
  * Depth grows towards the camera; elevation raises a point without changing depth.
  */
 export function computeRoomGeometry(): RoomGeometry {
-  const width = 400;
-  const height = 225;
+  const { width, height } = ROOM_SIZE;
   const floorY = 168;
 
   const deskX = 192;
@@ -200,6 +202,7 @@ export function computeRoomGeometry(): RoomGeometry {
     width,
     height,
     floorY,
+    door: { x: 351, y: floorY - 116, width: 47, height: 116 },
     desk: {
       x: deskX,
       y: deskY,
