@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ISO_SIZE, renderIsometric } from '@/engine/isometric';
+import { Perspective } from '@/engine/world';
 import { Album } from '@/data/mockAlbums';
 import { computeRoomGeometry } from '@/engine/geometry';
 import { createInitialParticles, spawnHearts, updateParticles } from '@/engine/particles';
@@ -24,6 +26,7 @@ import { PixelTooltip } from './PixelTooltip';
 import { AtmosphereController, AtmosphereSettings } from '@/engine/atmosphere';
 
 interface MemoryRoomCanvasProps {
+  perspective: Perspective;
   albums: Album[];
   timeOfDay: TimeOfDay;
   hour:number;
@@ -36,6 +39,7 @@ interface MemoryRoomCanvasProps {
 }
 
 export function MemoryRoomCanvas({
+  perspective,
   albums,
   timeOfDay,
   hour,
@@ -72,6 +76,7 @@ export function MemoryRoomCanvas({
     )
   );
 
+  const baseSize = perspective === "isometric" ? ISO_SIZE : DESKTOP_SIZE;
   const albumVisuals = useMemo(() => buildAlbumVisuals(albums), [albums]);
 
   useEffect(() => {
@@ -81,15 +86,15 @@ export function MemoryRoomCanvas({
       const { width, height } = viewport.getBoundingClientRect();
       if (!width || !height) return;
       const c = camera.current;
-      const center = c.width && c.width < DESKTOP_SIZE.width * c.scale
+      const center = c.width && c.width < baseSize.width * c.scale
         ? (c.width / 2 - c.x) / c.scale : c.focusX;
-      const scale = width < height ? height / DESKTOP_SIZE.height
-        : Math.min(width / DESKTOP_SIZE.width, height / DESKTOP_SIZE.height);
-      const worldWidth = DESKTOP_SIZE.width * scale;
+      const scale = perspective === "front" && width < height ? height / baseSize.height
+        : Math.min(width / baseSize.width, height / baseSize.height);
+      const worldWidth = baseSize.width * scale;
       const x = worldWidth > width
         ? Math.max(width - worldWidth, Math.min(0, width / 2 - center * scale))
         : (width - worldWidth) / 2;
-      Object.assign(c, { width, height, scale, x, targetX: x, focusX: center, y: (height - DESKTOP_SIZE.height * scale) / 2 });
+      Object.assign(c, { width, height, scale, x, targetX: x, focusX: center, y: (height - baseSize.height * scale) / 2 });
       setCanPan(worldWidth > width + 1);
     };
     const observer = new ResizeObserver(updateLayout);
@@ -121,7 +126,7 @@ export function MemoryRoomCanvas({
       window.removeEventListener('keydown', onKeyDown);
       motionQuery.removeEventListener('change', onMotionChange);
     };
-  }, []);
+  }, [baseSize, perspective]);
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'production' || debugQueryHandledRef.current) return;
@@ -148,12 +153,13 @@ export function MemoryRoomCanvas({
       }
     }
     debugQueryHandledRef.current = true;
-  }, []);
+  }, [baseSize, perspective]);
 
-  const baseSize = DESKTOP_SIZE;
+
   const elapsedMsRef = useRef(0);
   const atmosphereRef = useRef(new AtmosphereController());
   const renderStateRef = useRef({
+    perspective,
     timeOfDay,
     hour,
     atmosphere,
@@ -167,7 +173,8 @@ export function MemoryRoomCanvas({
 
   useEffect(() => {
     renderStateRef.current = {
-      timeOfDay,
+      perspective,
+    timeOfDay,
       hour,
       atmosphere,
       hidden,
@@ -177,7 +184,7 @@ export function MemoryRoomCanvas({
       reducedMotion,
       showDebug,
     };
-  }, [timeOfDay, hour, atmosphere, hidden, albumVisuals, hoveredHitbox, openingAlbumId, reducedMotion, showDebug]);
+  }, [perspective, timeOfDay, hour, atmosphere, hidden, albumVisuals, hoveredHitbox, openingAlbumId, reducedMotion, showDebug]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -193,6 +200,7 @@ export function MemoryRoomCanvas({
       lastTime = now;
 
       const state = renderStateRef.current;
+      const baseSize = state.perspective === "isometric" ? ISO_SIZE : DESKTOP_SIZE;
       if(state.hidden || document.hidden) { rafId=requestAnimationFrame(frame); return; }
       ctx.imageSmoothingEnabled = false;
 
@@ -206,16 +214,17 @@ export function MemoryRoomCanvas({
       const environment=atmosphereRef.current.update(state.hour,{...state.atmosphere,reducedMotion:motionReduced},dt,elapsedMsRef.current);
 
       const c = camera.current;
-      if (followRef.current && c.width < DESKTOP_SIZE.width * c.scale) {
-        c.targetX = Math.max(c.width - DESKTOP_SIZE.width * c.scale, Math.min(0, c.width / 2 - tigerRef.current.worldX * c.scale));
+      if (followRef.current && c.width < baseSize.width * c.scale) {
+        c.targetX = Math.max(c.width - baseSize.width * c.scale, Math.min(0, c.width / 2 - tigerRef.current.worldX * c.scale));
       }
       c.x += (c.targetX - c.x) * (motionReduced ? 1 : Math.min(1, dt / 55));
-      canvas.style.width = `${DESKTOP_SIZE.width * c.scale}px`;
-      canvas.style.height = `${DESKTOP_SIZE.height * c.scale}px`;
+      canvas.style.width = `${baseSize.width * c.scale}px`;
+      canvas.style.height = `${baseSize.height * c.scale}px`;
       canvas.style.left = `${c.x}px`;
       canvas.style.top = `${c.y}px`;
       const scenery = sceneryRef.current;
-      if (scenery && c.width && c.height && (c.width > DESKTOP_SIZE.width * c.scale + 1 || c.height > DESKTOP_SIZE.height * c.scale + 1)) {
+      if (scenery) scenery.style.display = state.perspective === "isometric" ? "none" : "";
+      if (scenery && state.perspective === "front" && c.width && c.height && (c.width > baseSize.width * c.scale + 1 || c.height > baseSize.height * c.scale + 1)) {
         const w = Math.ceil(c.width / c.scale);
         const h = Math.ceil(c.height / c.scale);
         scenery.style.width = `${w * c.scale}px`;
@@ -226,7 +235,7 @@ export function MemoryRoomCanvas({
         if (background) renderRoomScenery(background, w, h, Math.round(c.x / c.scale), Math.round(c.y / c.scale), environment);
       }
 
-      hitboxesRef.current = renderMemoryRoom(ctx, {
+      hitboxesRef.current = (state.perspective === "isometric" ? renderIsometric : renderMemoryRoom)(ctx, {
         timeOfDay: state.timeOfDay,
         environment,
         albums: state.albumVisuals,
@@ -238,6 +247,8 @@ export function MemoryRoomCanvas({
         showDebug: state.showDebug,
       });
 
+      const monitor = hitboxesRef.current.find(h => h.id === "computer-monitor");
+      if (monitor) canvas.dataset.monitor = JSON.stringify(monitor);
       rafId = requestAnimationFrame(frame);
     };
 
@@ -262,6 +273,7 @@ export function MemoryRoomCanvas({
         cy >= hb.y &&
         cy <= hb.y + hb.height
       ) {
+        if (hb.polygon && !hb.polygon.reduce((inside, a, i, points) => { const b = points[(i + 1) % points.length]; return ((a.y > cy) !== (b.y > cy)) && cx < (b.x-a.x)*(cy-a.y)/(b.y-a.y)+a.x ? !inside : inside; }, false)) continue;
         return hb;
       }
     }
@@ -274,7 +286,7 @@ export function MemoryRoomCanvas({
       if (Math.abs(delta) > 6) drag.current.moved = true;
       if (drag.current.moved) {
         const c = camera.current;
-        c.targetX = Math.max(c.width - DESKTOP_SIZE.width * c.scale, Math.min(0, drag.current.targetX + delta));
+        c.targetX = Math.max(c.width - baseSize.width * c.scale, Math.min(0, drag.current.targetX + delta));
         followRef.current = false;
         setFollowing(false);
         handlePointerLeave();
@@ -342,7 +354,7 @@ export function MemoryRoomCanvas({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const monitor = computeRoomGeometry().monitor;
+    const monitor = hitboxesRef.current.find(h => h.id === "computer-monitor") ?? computeRoomGeometry().monitor;
     setHoveredHitbox(null);
     setTooltipPos(null);
     onUseComputer?.(new DOMRect(
@@ -354,11 +366,12 @@ export function MemoryRoomCanvas({
   };
 
   return (
-    <div ref={viewportRef} className="room-viewport">
+    <div ref={viewportRef} className={`room-viewport room-${perspective}`}>
       <canvas ref={sceneryRef} className="room-scenery pixel-canvas" aria-hidden="true" />
       <div className="absolute inset-0 overflow-hidden">
         <canvas
           ref={canvasRef}
+          data-perspective={perspective}
           width={baseSize.width}
           height={baseSize.height}
           onPointerDown={(e) => {
@@ -394,7 +407,7 @@ export function MemoryRoomCanvas({
             if (canPan && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
               event.preventDefault();
               const c = camera.current;
-              c.targetX = Math.max(c.width - DESKTOP_SIZE.width * c.scale, Math.min(0, c.targetX + (event.key === 'ArrowLeft' ? 100 : -100)));
+              c.targetX = Math.max(c.width - baseSize.width * c.scale, Math.min(0, c.targetX + (event.key === 'ArrowLeft' ? 100 : -100)));
               followRef.current = false;
               setFollowing(false);
             }
@@ -411,3 +424,4 @@ export function MemoryRoomCanvas({
     </div>
   );
 }
+

@@ -14,6 +14,7 @@ import { EnvironmentProvider, useEnvironment, clockParts } from '@/components/En
 import { MusicProvider } from '@/components/MusicProvider';
 import { SpotifyProvider } from '@/components/spotify/SpotifyProvider';
 import { BedroomMiniPlayer } from '@/components/tigeros/Tigerfy';
+import { Perspective } from '@/engine/world';
 import { computeRoomGeometry } from '@/engine/geometry';
 
 export default function HomePage() {
@@ -23,6 +24,8 @@ function Bedroom(){
   const {clock,now,hour,atmosphere,setClock,setTime}=useEnvironment();
   const { albums, authenticated, lock, refresh, checking, libraryError } = useMediaAccess();
 
+  const [perspective,setPerspective] = useState<Perspective>("front");
+  useEffect(()=>{ if(localStorage.getItem("bedroom-perspective")==="isometric") setPerspective("isometric"); },[]);
   const [shelfPage, setShelfPage] = useState(0);
   const pageCount = Math.max(1, Math.ceil(albums.length / 6));
   const visiblePage = Math.min(shelfPage, pageCount - 1);
@@ -42,7 +45,7 @@ function Bedroom(){
   const openApp=(id:AppId)=>{
     const canvas=document.querySelector<HTMLCanvasElement>('canvas[aria-label="Little Memories interactive pixel-art bedroom with Tiger"]');
     if(!canvas)return;
-    const rect=canvas.getBoundingClientRect(),monitor=computeRoomGeometry().monitor;
+    const rect=canvas.getBoundingClientRect(),monitor=canvas.dataset.monitor ? JSON.parse(canvas.dataset.monitor) : computeRoomGeometry().monitor;
     setComputerOrigin(new DOMRect(rect.left+(monitor.x+2)*rect.width/canvas.width,rect.top+(monitor.y+2)*rect.height/canvas.height,(monitor.width-4)*rect.width/canvas.width,(monitor.height-5)*rect.height/canvas.height));
     setAppRequest(prev=>({id,seq:(prev?.seq||0)+1}));setComputerOpen(true);
   };
@@ -73,6 +76,7 @@ function Bedroom(){
         </div>
 
         <div className="room-controls">
+          <select aria-label="Bedroom perspective" className="pixel-box-sm bg-[#F7EFE2] px-1 py-1 font-pixel text-xs" value={perspective} onChange={e=>{const next=e.target.value as Perspective;setPerspective(next);localStorage.setItem("bedroom-perspective",next);}}><option value="front">Front</option><option value="isometric">Isometric</option></select>
           <button
             type="button"
             onClick={() => setShowShelfIndex((v) => !v)}
@@ -140,6 +144,7 @@ function Bedroom(){
 
       {/* The Memory Room Canvas */}
       <MemoryRoomCanvas
+        perspective={perspective}
         albums={albums.slice(visiblePage * 6, visiblePage * 6 + 6)}
         timeOfDay={effectiveTime}
         hour={hour}
@@ -198,3 +203,4 @@ function Bedroom(){
     </main>
   );
 }
+

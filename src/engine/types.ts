@@ -23,6 +23,7 @@ export interface InteractiveHitbox {
   height: number;
   label: string;
   subtitle?: string;
+  polygon?: { x: number; y: number }[];
 }
 
 export interface DustParticle {
@@ -47,3 +48,4 @@ export interface HeartParticle {
   life: number;
   maxLife: number;
 }
+
