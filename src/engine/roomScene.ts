@@ -27,6 +27,7 @@ import {
   TigerState,
 } from './tigerFsm';
 import { InteractiveHitbox, PixelSprite, TimeOfDay } from './types';
+import { drawAvatarArtwork, shiftedChairGeometry, type AvatarArtworkPlacement } from './avatarArtwork';
 
 export const DESKTOP_SIZE = ROOM_SIZE;
 
@@ -584,6 +585,8 @@ export function renderMemoryRoom(
     tiger: TigerState;
     elapsedMs: number;
     showDebug?: boolean;
+    avatarArtwork?: AvatarArtworkPlacement;
+    showTiger?: boolean;
   }
 ): InteractiveHitbox[] {
   const {
@@ -596,10 +599,12 @@ export function renderMemoryRoom(
     tiger,
     elapsedMs,
     showDebug = false,
+    avatarArtwork,
+    showTiger = true,
   } = options;
   const theme = environment.theme;
   const hitboxes: InteractiveHitbox[] = [];
-  const geo = computeRoomGeometry();
+  const geo = shiftedChairGeometry(computeRoomGeometry(),avatarArtwork?.chairOffset);
 
   {
     const { width: w, height: h, floorY } = geo;
@@ -635,17 +640,23 @@ export function renderMemoryRoom(
       hitboxes
     );
 
+    // A rear-facing seated artwork study is behind the chair backrest.
+    // The chair front and rear passes retain their ordinary Tiger ordering.
+    if (avatarArtwork?.support === 'chairSeat') drawAvatarArtwork(ctx, avatarArtwork, 'front');
+
     // Depth is independent from projected Y and jump elevation.
     const tigerBehindChair = getTigerRenderDepth(tiger) < geo.chair.depth;
     if (tigerBehindChair) {
-      drawTiger(ctx, tiger, particles, hoveredId, elapsedMs, hitboxes);
+      if (showTiger) drawTiger(ctx, tiger, particles, hoveredId, elapsedMs, hitboxes);
       drawChairRear(ctx, geo);
       drawChairFront(ctx, geo);
     } else {
       drawChairRear(ctx, geo);
-      drawTiger(ctx, tiger, particles, hoveredId, elapsedMs, hitboxes);
+      if (showTiger) drawTiger(ctx, tiger, particles, hoveredId, elapsedMs, hitboxes);
       drawChairFront(ctx, geo);
     }
+
+    if (avatarArtwork?.support === 'floor') drawAvatarArtwork(ctx, avatarArtwork, 'front');
 
     if (theme.sunbeamAlpha > 0) {
       ctx.save();

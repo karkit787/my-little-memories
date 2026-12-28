@@ -12,9 +12,10 @@ import {
   projectIso as p, worldObjects, worldGeometry as g, WORLD_ROOM, ISO_SIZE, ISO_SCALE,
   tigerRoomPoint, roomPoint, WorldBounds, SurfaceAttachment, attachmentBounds,
   surfacePoint, shelfSurfaces, albumAttachment, shelfDecorations, SHELF_BOARD_THICKNESS,
-  SHELF_SIDE_THICKNESS, desktopSurface, riserSurface, chairSurface, floorSurface, deskAttachments,
+  SHELF_SIDE_THICKNESS, desktopSurface, riserSurface, chairSurface as originalChairSurface, floorSurface, deskAttachments,
 } from './world';
 import { orderSpatialLayers, SpatialLayer } from './isometricDepth';
+import { avatarArtworkBounds, avatarArtworkMask, drawAvatarArtwork, shiftedChairSurface } from './avatarArtwork';
 import { buildNavGraph } from './navigation';
 import { WINDOW_GRID } from './geometry';
 import {
@@ -59,6 +60,8 @@ function cachedGlow(ctx:CanvasRenderingContext2D,x:number,y:number,radius:number
 }
 export function renderIsometric(ctx:CanvasRenderingContext2D, frame:Frame, preview?:ArtworkAsset):InteractiveHitbox[] {
   const {environment:env,albums,tiger,elapsedMs,hoveredId}=frame;
+  const chairOffset=frame.avatarArtwork?.chairOffset;
+  const chairSurface=shiftedChairSurface(originalChairSurface,chairOffset);
   const fanPhase=Math.floor(elapsedMs*env.motion/140)%8;
   const hits:InteractiveHitbox[]=[];
   const layers:SpatialLayer[]=[];
@@ -409,7 +412,7 @@ export function renderIsometric(ctx:CanvasRenderingContext2D, frame:Frame, previ
     leftBox(u-9,v,z+32,16,5,2,P.metalDark);
     leftPanel(u-8,v+5.1,z+32,10,1,P.goldLight);
   },['monitor-shelf'],{...lampVolume,depth:lampVolume.depth-9,length:lampVolume.length+9});
-  const chair=worldObjects.chair;
+  const chair={...worldObjects.chair,x:worldObjects.chair.x+(chairOffset?.roomX??0),depth:worldObjects.chair.depth+(chairOffset?.roomDepth??0)};
   function chairPoint(x:number,depth:number,z:number) {
     return surfacePoint(chairSurface,depth-chair.depth,x-chair.x,z-chair.height);
   }
@@ -461,7 +464,8 @@ export function renderIsometric(ctx:CanvasRenderingContext2D, frame:Frame, previ
   layer('chair-far-arm',farArm,()=>armrest(false),['chair-seat','desktop']);
   const cat=tigerRoomPoint(tiger);
   const onSeat=tiger.surface==='chairSeat'&&tiger.behavior!=='jumping';
-  const backAfter=['chair-seat','chair-far-arm',...(onSeat?['tiger']:[])];
+  const artworkOnSeat=frame.avatarArtwork?.support==='chairSeat';
+  const backAfter=['chair-seat','chair-far-arm',...(onSeat?['tiger']:[]),...(artworkOnSeat?['avatar-artwork']:[])];
   layer('chair-back',chairVolume(chair.x+chair.width-2,chair.depth+1,chair.height,6,chair.length-2,52),()=>{
     const cy=chair.depth+chair.length/2,h=chair.height;
     // Curved, tapered mesh back with a thick frame and lumbar support.
@@ -524,7 +528,7 @@ export function renderIsometric(ctx:CanvasRenderingContext2D, frame:Frame, previ
   });
   const catBounds=volume(cat.x-7,cat.depth-7,cat.elevation,14,14,24);
   const catAfter=onSeat?['chair-seat','chair-far-arm']:tiger.surface==='desktop'&&tiger.behavior!=='jumping'?['desktop']:[];
-  layer('tiger',catBounds,()=>{
+  if(frame.showTiger!==false)layer('tiger',catBounds,()=>{
     const q=p(cat.x,cat.depth,cat.elevation);
     const hop=tiger.behavior==='jumping'?tiger.activeJump:tiger.behavior==='preparingJump'?tiger.route[0]:null;
     const target=hop?roomPoint(hop.to,hop.landingPoint):tiger.walkTarget?roomPoint(tiger.surface,tiger.walkTarget):null;
@@ -565,6 +569,28 @@ export function renderIsometric(ctx:CanvasRenderingContext2D, frame:Frame, previ
     hit('tiger','cat','Tiger',[{x,y:y+3},{x:x+width,y:y+3},{x:x+width,y:q.y},{x,y:q.y}],getTigerSubtitle(tiger));
     for(const heart of frame.particles.hearts){const yy=q.y-35-heart.life*.024;const xx=q.x+(heart.x-tiger.worldX);fillPx(ctx,xx-3,yy,3,3,P.heartPink);fillPx(ctx,xx+1,yy,3,3,P.heartPink);fillPx(ctx,xx-2,yy+3,5,2,P.heartPink);fillPx(ctx,xx,yy+5,2,2,P.heartPink);}
   },catAfter);
+  const artwork = frame.avatarArtwork;
+  if (artwork) {
+    const mask = avatarArtworkMask(artwork.sprite);
+    const split = artworkOnSeat && chairOffset ? Math.max(0,artwork.anchor.y-7) : artwork.sprite.height;
+    const drawPart = (from:number,to:number) => {
+      const origin = drawAvatarArtwork(ctx, artwork, 'isometric', {from,to});
+      for (const span of mask) {
+        if(span.y<from||span.y>=to)continue;
+        const y = origin.y + span.y, left = origin.x + span.from, right = origin.x + span.to;
+        occlude([{ x: left, y }, { x: right, y }, { x: right, y: y + 1 }, { x: left, y: y + 1 }]);
+      }
+    };
+    const after = artworkOnSeat ? ['chair-seat', 'chair-far-arm', 'desktop'] : undefined;
+    if (artworkOnSeat && chairOffset) {
+      // The tucked legs pass below the desk, so the desktop's real opaque
+      // artwork masks them before the torso and hands on the desk are painted.
+      layer('avatar-artwork-lower', avatarArtworkBounds(artwork), () => drawPart(split,artwork.sprite.height), ['chair-seat']);
+      const desktop = layers.find(component=>component.id==='desktop');
+      if(desktop)desktop.after=[...(desktop.after??[]),'avatar-artwork-lower'];
+      layer('avatar-artwork', avatarArtworkBounds(artwork), () => drawPart(0,split), after);
+    } else layer('avatar-artwork', avatarArtworkBounds(artwork), () => drawPart(0,artwork.sprite.height), after);
+  }
   const ordered=orderSpatialLayers(layers);
   const firstAlbumIds=new Set(albums.filter(a=>a.unit===0).map(a=>'album:'+a.id));
   function selected(id:string){
@@ -576,6 +602,7 @@ export function renderIsometric(ctx:CanvasRenderingContext2D, frame:Frame, previ
     return id==='tiger';
   }
   function variant(id:string){
+    if(id.startsWith('chair-')&&chairOffset)return `chair:${chairOffset.roomX}:${chairOffset.roomDepth}`;
     if(id.startsWith('album:')){
       const a=albums.find(item=>'album:'+item.id===id);
       return JSON.stringify([a?.spec,a?.title,a?.subtitle,hoveredId===a?.id]);
@@ -619,7 +646,7 @@ export function renderIsometric(ctx:CanvasRenderingContext2D, frame:Frame, previ
   spatialPass=true;
   for(const component of ordered){
     if(!selected(component.id))continue;
-    if(component.id==='tiger')component.draw();
+    if(component.id==='tiger'||component.id.startsWith('avatar-artwork'))component.draw();
     else paintBaked(component);
   }
   spatialPass=false;

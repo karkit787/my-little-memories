@@ -1,0 +1,26 @@
+﻿.animation-review { max-width: 1800px; margin: 0 auto; }
+.animation-heading { display: flex; align-items: start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.animation-link { color: #e1d5c2; text-decoration: underline; font-size: 12px; padding: 6px 0; white-space: nowrap; }
+.animation-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; padding: 12px; background: #35251d; border: 1px solid #987e65; margin-bottom: 16px; }
+.animation-controls label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #e1d5c2; }
+.animation-controls select,.animation-controls button { color: #211b1a; background: #f2ece1; border: 1px solid #987e65; padding: 7px 10px; min-height: 32px; font: inherit; cursor: pointer; }
+.animation-controls select:disabled { color: #756557; opacity: .7; cursor: default; }
+.animation-buttons { display: flex; gap: 6px; }
+.animation-controls .animation-repeat { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 7px; }
+.animation-controls .animation-timeline { flex: 1 1 180px; min-width: 170px; }
+.animation-timeline input { width: 100%; accent-color: #b0c7ad; }
+.animation-timeline span { font-size: 11px; color: #d6c7b7; }
+.animation-motion-note { font-size: 12px; }
+.animation-preview,.animation-keyframes { margin-bottom: 24px; }
+.animation-views { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.animation-view { border: 1px solid #987e65; background: #35251d; padding: 8px; min-width: 0; }
+.animation-view h3 { padding: 4px 4px 8px; }
+.animation-room-canvas { min-height: 400px; display: flex; justify-content: safe center; align-items: start; overflow-x: auto; }
+.animation-sprite-preview { display: grid; grid-template-columns: minmax(90px,.7fr) minmax(0,1.3fr); gap: 1px; margin-top: 8px; background: #b6a38d; }
+.animation-sprite-preview figure,.animation-frame-tile { background: #e1d5c2; color: #211b1a; min-width: 0; }
+.animation-sprite-preview figcaption,.animation-frame-tile figcaption { background: #f2ece1; font-size: 11px; text-align: center; padding: 7px; }
+.animation-sprite-stage { min-height: 410px; display: flex; align-items: flex-end; justify-content: safe center; overflow: auto; }
+.animation-frame-strip { display: flex; gap: 8px; overflow-x: auto; margin: 8px 0 20px; }
+.animation-frame-tile { border: 1px solid #987e65; min-width: max-content; display: flex; flex-direction: column; justify-content: flex-end; }
+.animation-frame-tile canvas { display: block; }
+@media(max-width: 950px){.animation-views {grid-template-columns: 1fr;} .animation-room-canvas {min-height: 0;} .animation-sprite-stage {min-height: 0;} .animation-heading{flex-wrap:wrap;}}
