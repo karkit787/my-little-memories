@@ -1,0 +1,46 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- static pose construction guide */
+const fs=require('node:fs');
+const path=require('node:path');
+const ts=require('typescript');
+const sharp=require('sharp');
+require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,f);
+const {seatedRig:r,skeletonLinks,projectAnchor:p}=require('./seatedRig.ts');
+const {desktopSurface,worldObjects,deskAttachments,surfacePoint}=require('../../src/engine/world.ts');
+const d=__dirname;
+const assert=require('node:assert/strict');
+const along=(a,b)=>((b.x-a.x)*r.forward.x+(b.depth-a.depth)*r.forward.depth);
+const length=(a,b)=>Math.hypot(a.x-b.x,a.depth-b.depth,a.elevation-b.elevation);
+assert.equal(r.seat.depth,r.monitor.depth,'chair and monitor share centreline');
+assert.equal(along(r.leftShoulder,r.rightShoulder),0,'shoulders across the chair');
+assert.equal(along(r.leftHip,r.rightHip),0,'pelvis square to the chair');
+for(const side of ['left','right']){
+  const hip=r[side+'Hip'],knee=r[side+'Knee'],ankle=r[side+'Ankle'],foot=r[side+'Foot'];
+  assert(along(hip,knee)>0&&knee.x<desktopSurface.origin.x+desktopSurface.length,'knees beneath desk');
+  assert(ankle.elevation<knee.elevation&&foot.elevation===0,'lower legs descend to floor');
+  assert(along(ankle,foot)>0,'feet point forward');
+  const shoulder=r[side+'Shoulder'],elbow=r[side+'Elbow'],wrist=r[side+'Wrist'],hand=r[side+'Hand'];
+  assert(length(shoulder,elbow)<22&&length(elbow,wrist)<22,'arm within designed segment lengths');
+  assert(hand.elevation===desktopSurface.origin.elevation+deskAttachments.keyboard.height,'hand meets keyboard surface');
+}
+console.log('PASS shared furniture axis, knee clearance, floor contact and keyboard contact');
+const origin={x:460,y:110},scale=4.1;
+const project=q=>{const t=p(q);return {x:origin.x+(t.x-200)*scale,y:origin.y+(t.y-110)*scale}};
+const point=(q)=>{const t=project(q);return `${t.x},${t.y}`};
+const polygon=(q,fill,stroke)=>`<polygon points="${q.map(point).join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+const deskCorners=[[65,0],[120,0],[120,desktopSurface.length],[65,desktopSurface.length]].map(([u,v])=>surfacePoint(desktopSurface,u,v));
+const seatCorners=[[-15,-20],[15,-20],[15,20],[-15,20]].map(([x,y])=>({x:r.seat.x+x,depth:r.seat.depth+y,elevation:r.seat.elevation}));
+const backCorners=[{x:r.seat.x+15,depth:r.seat.depth-18,elevation:19},{x:r.seat.x+15,depth:r.seat.depth+18,elevation:19},{x:r.seat.x+15,depth:r.seat.depth+18,elevation:59},{x:r.seat.x+15,depth:r.seat.depth-18,elevation:59}];
+const keyboardCorners=[[0,0],[deskAttachments.keyboard.width,0],[deskAttachments.keyboard.width,deskAttachments.keyboard.length],[0,deskAttachments.keyboard.length]].map(([u,v])=>surfacePoint(desktopSurface,deskAttachments.keyboard.u+u,deskAttachments.keyboard.v+v,3));
+const colors={skeletal:'#f5bd6d',contact:'#58d8bc',chair:'#80a8ee'};
+const line=(a,b,color,width=3,dash='')=>{const q=project(a),t=project(b);return `<line x1="${q.x}" y1="${q.y}" x2="${t.x}" y2="${t.y}" stroke="${color}" stroke-width="${width}" ${dash?'stroke-dasharray="'+dash+'"':''} stroke-linecap="round"/>`};
+const dot=(q,color)=>{const t=project(q);return `<circle cx="${t.x}" cy="${t.y}" r="5" fill="${color}" stroke="#141c24" stroke-width="2"/>`};
+const labels=[['monitor','Monitor centre',0,25,'contact'],['head','Head centre',1,20,'skeletal'],['neck','Neck / spine',1,65,'skeletal'],['leftShoulder','Left shoulder',1,110,'skeletal'],['rightShoulder','Right shoulder',0,128,'skeletal'],['leftElbow','Left elbow',1,155,'skeletal'],['rightElbow','Right elbow',0,175,'skeletal'],['leftHand','Left keyboard contact',0,82,'contact'],['rightHand','Right keyboard contact',0,215,'contact'],['mouse','Mouse target',0,260,'contact'],['chest','Chest',1,200,'skeletal'],['lumbar','Lumbar spine',1,245,'skeletal'],['chairBack','Backrest centre',1,290,'chair'],['pelvis','Pelvis',1,335,'skeletal'],['seat','Chair seat centre',1,380,'chair'],['leftKnee','Left knee',1,425,'skeletal'],['rightKnee','Right knee',0,310,'skeletal'],['leftFoot','Left foot - floor',1,470,'skeletal'],['rightFoot','Right foot - floor',0,355,'skeletal']];
+const mark=labels.map(([key,label,side,yy,kind])=>{const q=project(r[key]);const x=side?760:22,y=yy+90,edge=side?x-12:245;return `<path d="M ${q.x} ${q.y} L ${edge} ${y-4}" stroke="${colors[kind]}" stroke-opacity=".56" stroke-width="1.3" fill="none"/>${dot(r[key],colors[kind])}<text x="${x}" y="${y}" fill="${colors[kind]}" font-size="17">${label}</text>`}).join('');
+const dest={x:r.seat.x-30,depth:r.seat.depth,elevation:r.seat.elevation};
+const topOrigin={x:1150,y:325},topScale=3.7;
+const top=q=>({x:topOrigin.x+(q.depth-r.seat.depth)*topScale,y:topOrigin.y+(q.x-r.seat.x)*topScale});
+const topPoly=(q,fill,stroke)=>`<polygon points="${q.map(a=>{const t=top(a);return `${t.x},${t.y}`}).join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+const topLine=(a,b,c)=>{const x=top(a),y=top(b);return `<line x1="${x.x}" y1="${x.y}" x2="${y.x}" y2="${y.y}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`};
+const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1430" height="650" viewBox="0 0 1430 650"><rect width="1430" height="650" fill="#141c24"/><g font-family="Segoe UI,Arial,sans-serif"><text x="25" y="37" font-size="25" font-weight="bold" fill="#f4eadc">Seated construction - world-space anchors</text><text x="25" y="65" font-size="16" fill="#aebbc8">Isometric projection - chair, pelvis and shoulders share one forward axis</text>${polygon(deskCorners,'#815a3b33','#b08361')}${polygon(keyboardCorners,'#4da59944','#58d8bc')}${polygon(seatCorners,'#5279a533','#80a8ee')}${polygon(backCorners,'#5279a52a','#80a8ee')}${line(r.seat,dest,colors.chair,3,'8 5')}${line(r.head,r.monitor,colors.contact,2,'7 6')}${skeletonLinks.map(([a,b])=>line(r[a],r[b],colors.skeletal,4)).join('')}${mark}<text x="280" y="610" fill="#80a8ee" font-size="17">Blue dashed axis: chair forward toward monitor</text><line x1="995" y1="80" x2="995" y2="610" stroke="#40515f"/><text x="1010" y="105" fill="#f4eadc" font-size="20" font-weight="bold">Top view</text>${topPoly(deskCorners,'#815a3b33','#b08361')}${topPoly(keyboardCorners,'#4da59944','#58d8bc')}${topPoly(seatCorners,'#5279a533','#80a8ee')}${topLine(r.seat,r.monitor,colors.chair)}${skeletonLinks.map(([a,b])=>topLine(r[a],r[b],colors.skeletal)).join('')}${['monitor','seat','pelvis','leftShoulder','rightShoulder','leftHand','rightHand','leftKnee','rightKnee','leftFoot','rightFoot','mouse'].map(k=>{const q=top(r[k]);return `<circle cx="${q.x}" cy="${q.y}" r="4.5" fill="${k==='monitor'||k.includes('Hand')||k==='mouse'?colors.contact:colors.skeletal}"/>`}).join('')}<text x="1010" y="526" fill="#aebbc8" font-size="16">Monitor, keyboard and chair</text><text x="1010" y="549" fill="#aebbc8" font-size="16">share the central desk axis.</text><text x="1010" y="579" fill="#aebbc8" font-size="16">Knees and feet project forward.</text></g></svg>`;
+sharp(Buffer.from(svg)).png().toFile(path.join(d,'01-construction-guide.png'));
+fs.writeFileSync(path.join(d,'world-anchors.json'),JSON.stringify(r,null,2));

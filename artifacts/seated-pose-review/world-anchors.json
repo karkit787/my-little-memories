@@ -1,0 +1,150 @@
+{
+  "seat": {
+    "x": 58,
+    "depth": 102,
+    "elevation": 19
+  },
+  "originalSeat": {
+    "x": 62,
+    "depth": 68,
+    "elevation": 19
+  },
+  "forward": {
+    "x": -1,
+    "depth": 0
+  },
+  "right": {
+    "x": 0,
+    "depth": 1
+  },
+  "monitor": {
+    "x": 10,
+    "depth": 102,
+    "elevation": 77
+  },
+  "keyboard": {
+    "x": 28,
+    "depth": 102,
+    "elevation": 42
+  },
+  "chairFront": {
+    "x": 43,
+    "depth": 102,
+    "elevation": 19
+  },
+  "chairBack": {
+    "x": 73,
+    "depth": 102,
+    "elevation": 49
+  },
+  "pelvis": {
+    "x": 64,
+    "depth": 102,
+    "elevation": 25
+  },
+  "lumbar": {
+    "x": 65,
+    "depth": 102,
+    "elevation": 35
+  },
+  "chest": {
+    "x": 64,
+    "depth": 102,
+    "elevation": 47
+  },
+  "neck": {
+    "x": 63,
+    "depth": 102,
+    "elevation": 54
+  },
+  "head": {
+    "x": 61,
+    "depth": 102,
+    "elevation": 70
+  },
+  "leftShoulder": {
+    "x": 63,
+    "depth": 91,
+    "elevation": 49
+  },
+  "rightShoulder": {
+    "x": 63,
+    "depth": 113,
+    "elevation": 49
+  },
+  "leftElbow": {
+    "x": 49,
+    "depth": 91,
+    "elevation": 39
+  },
+  "rightElbow": {
+    "x": 49,
+    "depth": 113,
+    "elevation": 39
+  },
+  "leftWrist": {
+    "x": 32.5,
+    "depth": 93.5,
+    "elevation": 43
+  },
+  "rightWrist": {
+    "x": 32.5,
+    "depth": 110.5,
+    "elevation": 43
+  },
+  "leftHand": {
+    "x": 28.5,
+    "depth": 93.5,
+    "elevation": 42
+  },
+  "rightHand": {
+    "x": 28.5,
+    "depth": 110.5,
+    "elevation": 42
+  },
+  "mouse": {
+    "x": 27.5,
+    "depth": 127,
+    "elevation": 42
+  },
+  "leftHip": {
+    "x": 64,
+    "depth": 95.5,
+    "elevation": 24
+  },
+  "rightHip": {
+    "x": 64,
+    "depth": 108.5,
+    "elevation": 24
+  },
+  "leftKnee": {
+    "x": 35,
+    "depth": 95,
+    "elevation": 20
+  },
+  "rightKnee": {
+    "x": 35,
+    "depth": 109,
+    "elevation": 20
+  },
+  "leftAnkle": {
+    "x": 41,
+    "depth": 95,
+    "elevation": 4
+  },
+  "rightAnkle": {
+    "x": 37,
+    "depth": 109,
+    "elevation": 4
+  },
+  "leftFoot": {
+    "x": 34,
+    "depth": 95,
+    "elevation": 0
+  },
+  "rightFoot": {
+    "x": 30,
+    "depth": 109,
+    "elevation": 0
+  }
+}
