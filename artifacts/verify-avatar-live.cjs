@@ -56,3 +56,26 @@ Object.assign(walker,{worldX:catStart.x,worldDepth:catStart.depth,behavior:'walk
 for(let i=0;i<50;i++)updateTigerWithCharacter(walker,resident,prefs,100,geo,env);
 assert(floorDistance(require('../src/engine/world.ts').tigerRoomPoint(walker),resident.position)>=15.9);
 console.log('PASS Tiger yields before crossing the avatar footprint');
+
+// Desk camera selection follows the actual seat-to-monitor heading, and Tiger's
+// render raster always uses the full logical frame (including transparent margins).
+const {deskInteraction}=require('../src/engine/deskInteraction.ts');
+const {FRONT_TIGER_SCALE,rasterFrontTiger}=require('../src/engine/tigerScale.ts');
+const {TIGER_SPRITES}=require('../src/engine/sprites/tiger.ts');
+const {getAvatarAnimation}=require('../src/engine/avatarAnimations.ts');
+const {deskChairOffset}=require('../src/engine/avatarPlacement.ts');
+assert.deepEqual(deskChairOffset('typing',15),deskChairOffset('mouse',15));
+const working=createCharacterState();Object.assign(working,{support:'chairSeat',chairProgress:1,action:'typing',heading:deskInteraction.heading});
+const beforeSwitch=JSON.stringify(working);
+const frontPlacement=characterPlacement(working,'front'),isoPlacement=characterPlacement(working,'isometric');
+assert.deepEqual(frontPlacement.roomPosition,isoPlacement.roomPosition);
+assert.deepEqual(isoPlacement.roomPosition,deskInteraction.seat);
+assert.equal(JSON.stringify(working),beforeSwitch);
+assert.equal(getAvatarAnimation('typing','isometric').frames[0].anchor.x,68,'rear desk artwork selected');
+for(const animation of Object.values(TIGER_SPRITES))for(const frame of animation.frames){
+  const scaled=rasterFrontTiger(frame);
+  assert.equal(scaled.width,Math.round(frame.width*FRONT_TIGER_SCALE));
+  assert.equal(scaled.height,Math.round(frame.height*FRONT_TIGER_SCALE));
+  assert(scaled.rows.every(row=>row.length===scaled.width));
+}
+console.log('PASS geometry-derived desk orientation, camera continuity and uniform Tiger frames');

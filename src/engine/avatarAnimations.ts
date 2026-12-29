@@ -1,3 +1,5 @@
+import { deskCameraHeading } from './deskInteraction';
+import { rearDeskFrame } from './sprites/rearDeskAvatar';
 import { AVATAR_NATIVE_FRAMES } from './sprites/avatarAnimationFrames';
 import { AVATAR_SEAT_STUDY } from './sprites/avatarProportions';
 import type { AvatarAnimationFrame } from './avatarAnimationTypes';
@@ -104,7 +106,7 @@ const seatFrames:Record<Perspective,AvatarAnimationFrame>={
 };
 /** The sitting transition uses the fixed seat datum, keeping the feet in the same location until hip contact. */
 function chairStanding(perspective:Perspective):AvatarAnimationFrame {
-  const standing=directional('stand',perspective,perspective==='front'?'rear':'front-left');
+  const standing=directional('stand',perspective,deskAvatarDirection(perspective));
   return {...standing,support:'chairSeat',anchor:{x:standing.anchor.x+(perspective==='isometric'?20:0),y:standing.anchor.y-(perspective==='isometric'?22:25)}};
 }
 function clip(frames:AvatarAnimationFrame[],timings:number[],loop=true,reducedMotionFrame=0):AvatarAnimationClip {
@@ -114,6 +116,10 @@ function clip(frames:AvatarAnimationFrame[],timings:number[],loop=true,reducedMo
 function gestureFrames(name:string,perspective:Perspective):AvatarAnimationFrame[] {
   return [0,1,2].map(i=>frame(`${name}-${perspective}-${i}`));
 }
+export function deskAvatarDirection(perspective:Perspective):AvatarDirection {
+  const {x,y}=deskCameraHeading(perspective);
+  return AVATAR_DIRECTIONS[(Math.round(Math.atan2(x,y)/(Math.PI/4))+8)%8];
+}
 const clips=new Map<string,AvatarAnimationClip>();
 export function getAvatarAnimation(action:AvatarAction,perspective:Perspective,direction:AvatarDirection=perspective==='front'?'front':'front-right'):AvatarAnimationClip {
   const key=`${action}:${perspective}:${direction}`;
@@ -121,7 +127,11 @@ export function getAvatarAnimation(action:AvatarAction,perspective:Perspective,d
   const base=directional('stand',perspective,direction);
   const forward=directional('stand',perspective,perspective==='front'?'front':'front-right');
   const pose=(name:string,i:number)=>frame(`${name}-${perspective}-${i}`);
-  const seat=seatFrames[perspective];
+  const deskDirection = deskAvatarDirection(perspective);
+  const rear = deskDirection === 'rear-left';
+  const seat=rear ? rearDeskFrame('seat') : seatFrames[perspective];
+  const deskPose=(index:number)=>rear ? rearDeskFrame(index<2?'typing':index===2?'mouse':'monitor',index%2) : pose('desk',index);
+  const transition=(index:number)=>rear ? rearDeskFrame('seat',0,index===0?12:5) : pose('sit-transition',index);
   let result:AvatarAnimationClip;
   switch(action){
     case 'idle': {
@@ -130,15 +140,15 @@ export function getAvatarAnimation(action:AvatarAction,perspective:Perspective,d
     }
     case 'turn':{const start=AVATAR_DIRECTIONS.indexOf(direction);result=clip(AVATAR_DIRECTIONS.map((_,i)=>directional('stand',perspective,AVATAR_DIRECTIONS[(start+i)%AVATAR_DIRECTIONS.length])),AVATAR_DIRECTIONS.map(()=>145));break;}
     case 'walk':result=clip([0,1,2,3].map(i=>directional('walk',perspective,direction,i)),[165,125,165,125]);break;
-    case 'sitDown':result=clip([chairStanding(perspective),pose('sit-transition',0),pose('sit-transition',1),seat],[250,210,210,650],false,3);break;
-    case 'standUp':result=clip([seat,pose('sit-transition',1),pose('sit-transition',0),chairStanding(perspective)],[250,210,210,650],false,3);break;
+    case 'sitDown':result=clip([chairStanding(perspective),transition(0),transition(1),seat],[250,210,210,650],false,3);break;
+    case 'standUp':result=clip([seat,transition(1),transition(0),chairStanding(perspective)],[250,210,210,650],false,3);break;
     case 'wave':{const [a,b,c]=gestureFrames('wave',perspective);result=clip([forward,a,b,c,b,c,a,forward],[350,220,200,180,180,180,230,500],false,2);break;}
     case 'glasses':{const [a,b,c]=gestureFrames('glasses',perspective);result=clip([forward,a,b,c,forward],[350,230,480,240,500],false,2);break;}
     case 'stretch':{const [a,b,c]=gestureFrames('stretch',perspective);result=clip([forward,a,b,c,forward],[400,350,1100,380,600],false,2);break;}
     case 'seat':result=clip([seat,breath(seat)],[1700,1300]);break;
-    case 'typing':result=clip([pose('desk',0),pose('desk',1)],[170,160]);break;
-    case 'mouse':result=clip([pose('desk',3),pose('desk',2),breath(pose('desk',2)),pose('desk',3)],[330,650,250,420]);break;
-    case 'monitor':result=clip([seat,pose('desk',3),breath(pose('desk',3))],[900,1800,1400]);break;
+    case 'typing':result=clip([deskPose(0),deskPose(1)],[170,160]);break;
+    case 'mouse':result=clip([deskPose(2),rear?rearDeskFrame('mouse',1):deskPose(3),breath(deskPose(2)),deskPose(2)],[330,650,250,420]);break;
+    case 'monitor':result=clip([seat,deskPose(3),breath(deskPose(3))],[900,1800,1400]);break;
     case 'crossLegged':case 'sitTiger':case 'relax':{const sitting=pose('leisure',0);result=clip([sitting,breath(sitting)],[1600,1400]);break;}
     case 'readAlbum':result=clip([pose('leisure',1),breath(pose('leisure',1)),pose('leisure',2),pose('leisure',1)],[2100,1500,550,600]);break;
     case 'listenMusic':{const listening=pose('leisure',3);result=clip([listening,breath(listening)],[1800,1600]);break;}

@@ -1,6 +1,7 @@
-import { AVATAR_DIRECTIONS, getAvatarAnimation, selectAvatarAnimationFrame, type AvatarAction, type AvatarDirection } from './avatarAnimations';
+import { AVATAR_DIRECTIONS, deskAvatarDirection, getAvatarAnimation, selectAvatarAnimationFrame, type AvatarAction, type AvatarDirection } from './avatarAnimations';
 import { avatarFrontPoint, floorDistance, floorPoint, planAvatarPath, validAvatarFloor } from './avatarNavigation';
 import { chairPlacement, deskChairOffset, prepareAvatarFrame } from './avatarPlacement';
+import { deskInteraction } from './deskInteraction';
 import { FRONT_AVATAR_REDUCTION } from './avatarScale';
 import { AVATAR_ARTWORK_GEOMETRY, type AvatarArtworkPlacement, type AvatarChairOffset } from './avatarArtwork';
 import { ISO_SCALE, projectIso, tigerRoomPoint, worldObjects, type Perspective } from './world';
@@ -102,6 +103,8 @@ function arrive(state: CharacterState, tiger: TigerState) {
       return;
     }
     state.support = 'chairSeat';
+    state.heading = deskInteraction.heading;
+    state.direction = deskAvatarDirection('front');
     state.chairShift = 0;
     state.interactionBlend = 0;
     state.deskStage = 'typing';
@@ -389,7 +392,8 @@ export function updateCharacter(state: CharacterState, dtMs: number, tiger: Tige
     action(state, 'idle', 1000);
 }
 export function characterPlacement(state: CharacterState, view: Perspective, reducedMotion = false): AvatarArtworkPlacement {
-  const direction = view === 'front' ? state.direction : screenDirection(state.heading.x - state.heading.depth, (state.heading.x + state.heading.depth) / 2);
+  const heading = state.heading;
+  const direction = state.support === 'chairSeat' ? deskAvatarDirection(view) : view === 'front' ? state.direction : screenDirection(heading.x-heading.depth,(heading.x+heading.depth)/2);
   const clip = getAvatarAnimation(state.action, view, direction), frame = selectAvatarAnimationFrame(clip, state.elapsedMs, reducedMotion);
   if (state.support === 'chairSeat') {
     const seat = chairPlacement(frame, 'typing', view), mouse = chairPlacement(frame, 'mouse', view), progress = state.chairProgress;

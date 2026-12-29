@@ -1,3 +1,4 @@
+import { deskInteraction } from './deskInteraction';
 import { AVATAR_STANDING_WORLD_HEIGHT, rasterAvatar } from './avatarScale';
 import { projectWorldPoint, type RoomGeometry } from './geometry';
 import type { WorldPoint } from './navigation';
@@ -47,7 +48,7 @@ export function shiftedChairSurface(surface: SupportSurface, offset?: AvatarChai
   if (!offset) return surface;
   const rotation = surface.rotation;
   return { ...surface, origin: { ...surface.origin, x: surface.origin.x + offset.roomX, depth: surface.origin.depth + offset.roomDepth },
-    rotation: rotation && { ...rotation, pivotX: rotation.pivotX + offset.roomX, pivotDepth: rotation.pivotDepth + offset.roomDepth },
+    rotation: rotation && { ...rotation, radians: Math.atan2(-deskInteraction.heading.depth,-deskInteraction.heading.x), pivotX: rotation.pivotX + offset.roomX, pivotDepth: rotation.pivotDepth + offset.roomDepth },
   };
 }
 

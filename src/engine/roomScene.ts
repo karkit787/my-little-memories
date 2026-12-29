@@ -19,6 +19,7 @@ import {
   WHITE_MOUSE,
 } from './sprites/bedroom';
 import { drawChairFront, drawChairRear } from './sprites/chair';
+import { FRONT_TIGER_SCALE, FRONT_TIGER_ANCHOR, rasterFrontTiger } from './tigerScale';
 import { TIGER_SPRITES } from './sprites/tiger';
 import {
   getTigerProjectedPaw,
@@ -387,21 +388,22 @@ function drawTiger(
   particles: ParticleState,
   hoveredId: string | null,
   elapsedMs: number,
-  hitboxes: InteractiveHitbox[]
+  hitboxes: InteractiveHitbox[], scale = FRONT_TIGER_SCALE
 ): void {
   const anim = TIGER_SPRITES[tiger.pose];
   const frameIdx = getFrameIndex(elapsedMs, anim.frameDurationMs, anim.frames.length);
   const projectedPaw = getTigerProjectedPaw(tiger);
   const projectedSurface = tiger.worldDepth - tiger.elevation;
   // Paw contact anchor is projected from independent depth and elevation values.
-  const shadowX = Math.round(tiger.worldX - 12);
+  const sprite = rasterFrontTiger(anim.frames[frameIdx], scale);
+  const shadowX = Math.round(tiger.worldX - FRONT_TIGER_ANCHOR.x * scale);
   const shadowY = Math.round(projectedSurface - 1);
   const tx = shadowX;
-  const ty = Math.round(projectedPaw.y - 17);
+  const ty = Math.round(projectedPaw.y - FRONT_TIGER_ANCHOR.y * scale);
   const isHovered = hoveredId === 'tiger';
 
   // Ground-projected contact shadow (stays on surface even while airborne)
-  fillDitherRect(ctx, shadowX + 4, shadowY, 16, 2, PALETTE.ink, 0.28);
+  fillDitherRect(ctx, shadowX + Math.round(4*scale), shadowY, Math.round(16*scale), 2, PALETTE.ink, 0.28);
 
   const shouldFlip =
     tiger.pose === 'walk' ||
@@ -412,7 +414,7 @@ function drawTiger(
       ? tiger.facingRight
       : false;
 
-  drawSprite(ctx, anim.frames[frameIdx], tx, ty, {
+  drawSprite(ctx, sprite, tx, ty, {
     flipX: shouldFlip,
     highlightColor: isHovered ? PALETTE.goldBright : undefined,
   });
@@ -430,8 +432,8 @@ function drawTiger(
     kind: 'cat',
     x: tx + 1,
     y: ty + 1,
-    width: 22,
-    height: 18,
+    width: sprite.width - 2,
+    height: sprite.height - 2,
     label: 'Tiger',
     subtitle: getTigerSubtitle(tiger),
   });
@@ -587,6 +589,7 @@ export function renderMemoryRoom(
     showDebug?: boolean;
     avatarArtwork?: AvatarArtworkPlacement;
     showTiger?: boolean;
+    frontTigerScale?: number;
   }
 ): InteractiveHitbox[] {
   const {
@@ -601,6 +604,7 @@ export function renderMemoryRoom(
     showDebug = false,
     avatarArtwork,
     showTiger = true,
+    frontTigerScale = FRONT_TIGER_SCALE,
   } = options;
   const theme = environment.theme;
   const hitboxes: InteractiveHitbox[] = [];
@@ -647,7 +651,7 @@ export function renderMemoryRoom(
     };
     if (avatarArtwork?.support === 'chairSeat') drawAvatar();
     const actors=[
-      ...(showTiger?[{id:'tiger',depth:getTigerRenderDepth(tiger),draw:()=>drawTiger(ctx,tiger,particles,hoveredId,elapsedMs,hitboxes)}]:[]),
+      ...(showTiger?[{id:'tiger',depth:getTigerRenderDepth(tiger),draw:()=>drawTiger(ctx,tiger,particles,hoveredId,elapsedMs,hitboxes,frontTigerScale)}]:[]),
       ...(avatarArtwork?.support==='floor'?[{id:'avatar',depth:avatarArtwork.frontPosition.depth,draw:drawAvatar}]:[]),
     ].sort((a,b)=>a.depth-b.depth);
     for(const actor of actors)if(actor.depth<geo.chair.depth)actor.draw();
