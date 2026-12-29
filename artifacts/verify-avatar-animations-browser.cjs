@@ -4,6 +4,7 @@ const os=require('node:os');
 const path=require('node:path');
 const {spawn}=require('node:child_process');
 const assert=require('node:assert/strict');
+const sharp=require('sharp');
 const edge='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const port=9338;
 const profile=path.join(os.tmpdir(),`little-memories-animation-check-${process.pid}`);
@@ -30,8 +31,41 @@ async function main(){
     const capture=async name=>{const {data}=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(directory,name+'.png'),Buffer.from(data,'base64'));};
     await selection('walk','right');const before=await evaluate("document.querySelector('.animation-room-canvas canvas').toDataURL()");await step(1);const after=await evaluate("document.querySelector('.animation-room-canvas canvas').toDataURL()");assert.notEqual(before,after,'walking frame should change');await capture('walking-room');
     await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Play').click()");const playing=await evaluate("document.querySelector('.animation-timeline input').value");await sleep(380);assert.notEqual(await evaluate("document.querySelector('.animation-timeline input').value"),playing,'playback time must advance');await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Pause').click()");
+    // Capture a live walking loop from both actual room canvases.
+    await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Restart').click()");
+    await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Play').click()");
+    const recordings=[[],[]];
+    for(let i=0;i<18;i++){
+      const pictures=await evaluate("[...document.querySelectorAll('.animation-room-canvas canvas')].map(c=>c.toDataURL())");
+      for(let v=0;v<2;v++)recordings[v].push(Buffer.from(pictures[v].split(',')[1],'base64'));
+      await sleep(80);
+    }
+    await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Pause').click()");
+    for(const [v,view] of ['front','isometric'].entries()){
+      const images=await Promise.all(recordings[v].map(input=>sharp(input).removeAlpha().raw().toBuffer({resolveWithObject:true})));
+      const {width,height,channels}=images[0].info;
+      await sharp(Buffer.concat(images.map(image=>image.data)),{raw:{width,height:height*images.length,channels,pageHeight:height}}).gif({loop:0,delay:images.map(()=>80),dither:0,effort:3}).toFile(path.join(directory,`walking-room-${view}.gif`));
+    }
+    await evaluate("[...document.querySelectorAll('label')].find(l=>l.textContent.includes('Diagnostics')).querySelector('input').click()");
+    for(const direction of ['front','front-right','right','rear-right','rear','rear-left','left','front-left']){
+      await selection('walk',direction);
+      const before=await evaluate("[...document.querySelectorAll('.animation-metrics')].map(p=>p.textContent)");
+      assert(before[0].includes('scale 0.85x')&&before[1].includes('scale 1.00x'),direction);
+      await step(1);
+      const after=await evaluate("[...document.querySelectorAll('.animation-metrics')].map(p=>p.textContent)");
+      assert.notDeepEqual(before,after,direction);
+    }
+    await capture('walking-diagnostics');
+    await evaluate("[...document.querySelectorAll('label')].find(l=>l.textContent.includes('Diagnostics')).querySelector('input').click()");
     const studies=[['wave',2,'wave-room'],['glasses',2,'glasses-room'],['stretch',2,'stretch-room'],['sitDown',3,'seated-room'],['typing',1,'typing-room'],['mouse',1,'mouse-room'],['readAlbum',2,'reading-room'],['listenMusic',1,'music-room'],['sitTiger',0,'sit-tiger-room'],['petTiger',1,'pet-tiger-room'],['playTiger',1,'play-tiger-room'],['lapTiger',0,'lap-room']];
     for(const [action,steps,name] of studies){await selection(action);await step(steps);await capture(name);}
+    await send('Emulation.setDeviceMetricsOverride',{width:2300,height:1700,deviceScaleFactor:1,mobile:false});
+    await send('Page.navigate',{url:'http://localhost:3100/dev/avatar/scale'});await sleep(1800);
+    assert.equal(await evaluate('document.querySelectorAll(".avatar-room canvas").length'),16);
+    const bounds=await evaluate("(()=>{const s=[...document.querySelectorAll('.avatar-study-section')];const first=s[0].getBoundingClientRect(),last=s[3].getBoundingClientRect(),walk=s[4].getBoundingClientRect();return {comparison:{x:first.x,y:first.y,width:first.width,height:last.bottom-first.y},walk:{x:walk.x,y:walk.y,width:walk.width,height:walk.height}};})()");
+    for(const [name,box] of Object.entries(bounds)){
+      const {data}=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{...box,scale:1}});fs.writeFileSync(path.join(directory,`scale-${name}.png`),Buffer.from(data,'base64'));
+    }
     assert.equal(errors.length,0,errors.join('\n'));
     console.log('PASS browser playback, frame stepping, action selection, both renderers and 13 room screenshots');
   }finally{ws?.close();browser.kill();}

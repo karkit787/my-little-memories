@@ -33,19 +33,45 @@ function rasterCell(name,index,height,options={}){const {data,info,cells}=source
 function put(key,name,index,height,options){frames[key]=rasterCell(name,index,height,options);}
 function paired(name,count,heights,options={}){for(const [row,view] of ['front','isometric'].entries()){const src=sources[name],target=heights[row];const cells=src.cells.slice(row*count,(row+1)*count);const factor=Math.max(...cells.map(c=>c.height))/target;for(let i=0;i<count;i++)put(`${name}-${view}-${i}`,name,row*count+i,target,{...options,factor});}}
 function frameReference(sprite,anchor,support='floor'){return {width:sprite.width,height:sprite.height,rows:sprite.rows,anchor,support};}
+// Calibrate each source group against the approved neck-to-floor anatomy.
+// Reuse the directional head artwork so the alternate sheet cannot change identity or head size.
+function collar(frame){
+  const rows=frame.rows;
+  const count=row=>[...row].filter(k=>cloth.has(k)).length;
+  for(let y=Math.floor(frame.height*.27);y<frame.height*.49;y++)if(count(rows[y])>=3&&count(rows[y+1])>=3&&count(rows[y+2])>=5)return y;
+  return Math.round(frame.height*.37);
+}
+function neckCenter(frame,y){const [l,r]=dominantSpan(frame.rows[y-1]);return Math.round((l+r)/2);}
+function walkGroup(view,direction,height,name,indices,offset){
+  const stand=frames[`stand-${view}-${direction}`],cut=collar(stand),center=neckCenter(stand,cut);
+  const nominal=median(indices.map(i=>sources[name].cells[i].height))/height;
+  const samples=indices.map(i=>rasterCell(name,i,height,{factor:nominal}));
+  const factor=nominal*median(samples.map(f=>f.height-collar(f)))/(stand.height-cut);
+  indices.forEach((i,j)=>{
+    const body=rasterCell(name,i,height,{factor,mirror:indices.length===4&&j===3});
+    const y=collar(body),shift=center-neckCenter(body,y),left=Math.min(0,shift),right=Math.max(stand.width,shift+body.width);
+    const pad=(row,x)=>'.'.repeat(x-left)+row+'.'.repeat(right-x-row.length);
+    const rows=[...stand.rows.slice(0,cut).map(row=>pad(row,0)),...body.rows.slice(y).map(row=>pad(row,shift))];
+    const occupied=rows.flatMap(row=>[...row].map((k,x)=>k!=='.'?x:-1).filter(x=>x>=0));
+    const l=Math.min(...occupied),r=Math.max(...occupied);
+    frames[`walk-${view}-${direction}-${offset+j}`]={rows:rows.map(row=>row.slice(l,r+1)),width:r-l+1,height:rows.length,anchor:{x:stand.anchor.x-left-l,y:rows.length-1},support:'floor'};
+  });
+}
 async function renderFrame(frame,scale=1){const buffer=Buffer.alloc(frame.width*frame.height*4);frame.rows.forEach((row,y)=>[...row].forEach((key,x)=>{if(palette[key])buffer.set([...rgb(palette[key]),255],(y*frame.width+x)*4);}));return sharp(buffer,{raw:{width:frame.width,height:frame.height,channels:4}}).resize(frame.width*scale,frame.height*scale,{kernel:'nearest'}).png().toBuffer();}
 async function main(){
   await Promise.all([['approved',2,1],['turn',3,1],['walk-front-rear',4,2],['walk-profile-rear',4,2],['walk-diagonal',4,1],['walk-opposite',3,2],['wave',3,2],['glasses',3,2],['stretch',3,2],['sit-transition',2,2],['desk',4,2],['leisure',4,2],['tiger-reach',3,2],['tiger-play-lap',3,2]].map(args=>source(...args)));
   for(const [v,height] of [['front',128],['isometric',108]]){
     put(`stand-${v}-front`,'approved',0,height);put(`stand-${v}-front-right`,'approved',1,height);
     for(const [i,d] of ['right','rear-right','rear'].entries())put(`stand-${v}-${d}`,'turn',i,height);
-    for(const [i,d] of ['front','rear'].entries())for(let f=0;f<4;f++)put(`walk-${v}-${d}-${f}`,'walk-front-rear',i*4+(f===3?1:f),height-(f%2),{mirror:f===3});
-    for(const [direction,sourceName,first,opposite] of [['right','walk-profile-rear',0,0],['front-right','walk-diagonal',0,1],['rear-right','walk-profile-rear',4,2]]){
-      put(`walk-${v}-${direction}-0`,sourceName,first,height);put(`walk-${v}-${direction}-1`,sourceName,first+1,height-1);
-      put(`walk-${v}-${direction}-2`,'walk-opposite',opposite,height);put(`walk-${v}-${direction}-3`,'walk-opposite',opposite+3,height-1);
-    }
   }
   frames['stand-front-front']=frameReference(approved.front,{x:Math.floor(approved.front.width/2),y:127});frames['stand-isometric-front-right']=frameReference(approved.isometric,{x:Math.floor(approved.isometric.width/2),y:107});
+  for(const [v,height] of [['front',128],['isometric',108]]){
+    for(const [i,d] of ['front','rear'].entries())walkGroup(v,d,height,'walk-front-rear',[i*4,i*4+1,i*4+2,i*4+1],0);
+    for(const [d,name,first,opposite] of [['right','walk-profile-rear',0,0],['front-right','walk-diagonal',0,1],['rear-right','walk-profile-rear',4,2]]){
+      walkGroup(v,d,height,name,[first,first+1],0);
+      walkGroup(v,d,height,'walk-opposite',[opposite,opposite+3],2);
+    }
+  }
   for(const name of ['wave','glasses','stretch'])paired(name,3,[128,108]);
   for(const [r,v] of ['front','isometric'].entries()){
     const transition=sources['sit-transition'],factor=Math.max(...transition.cells.slice(r*2,r*2+2).map(c=>c.height))/(r?100:118);
@@ -63,10 +89,13 @@ async function main(){
     for(let i=1;i<points.length;i++){let [x,y]=points[i-1];const [endX,endY]=points[i];while(x!==endX||y!==endY){if(x!==endX){x+=Math.sign(endX-x);if(grid[y][x]==='.')grid[y][x]='d';}if(y!==endY){y+=Math.sign(endY-y);if(grid[y][x]==='.')grid[y][x]='d';}}}
     frame.rows=grid.map(row=>row.join(''));
   }
-  fs.writeFileSync(path.join(directory,'native-frames.json'),JSON.stringify(frames));
+  const keys=Object.keys(frames);
+  const orderedKeys=['front','isometric'].flatMap(view=>keys.filter(key=>key.startsWith(`stand-${view}-`)||key.startsWith(`walk-${view}-`))).concat(keys.filter(key=>!key.startsWith('stand-')&&!key.startsWith('walk-')));
+  const orderedFrames=Object.fromEntries(orderedKeys.map(key=>[key,frames[key]]));
+  fs.writeFileSync(path.join(directory,'native-frames.json'),JSON.stringify(orderedFrames));
   // Store each complete sprite as editable native rows, with independent contact anchors.
   const out=["import type { AvatarAnimationFrame } from '../avatarAnimationTypes';", "import { APPROVED_AVATAR_STANDING } from './avatarProportions';",'', 'const palette = APPROVED_AVATAR_STANDING.front.palette;', 'function frame(rows: string[], x: number, y: number, support: AvatarAnimationFrame[\'support\']): AvatarAnimationFrame {', '  return { sprite: { rows, width: rows[0].length, height: rows.length, palette }, anchor: { x, y }, support };', '}', '', 'export const AVATAR_NATIVE_FRAMES = {'];
-  for(const [key,f] of Object.entries(frames)){out.push(`  '${key}': frame([`,...f.rows.map(r=>`    '${r}',`),`  ], ${f.anchor.x}, ${f.anchor.y}, '${f.support}'),`);}out.push('} satisfies Record<string, AvatarAnimationFrame>;','');fs.writeFileSync(path.join(__dirname,'../src/engine/sprites/avatarAnimationFrames.ts'),out.join('\n'));
+  for(const [key,f] of Object.entries(orderedFrames)){out.push(`  '${key}': frame([`,...f.rows.map(r=>`    '${r}',`),`  ], ${f.anchor.x}, ${f.anchor.y}, '${f.support}'),`);}out.push('} satisfies Record<string, AvatarAnimationFrame>;','');fs.writeFileSync(path.join(__dirname,'../src/engine/sprites/avatarAnimationFrames.ts'),out.join('\n'));
   // Art proof for visual inspection; the browser gallery supplies labels and playback.
   const groups=[['stand',Object.keys(frames).filter(k=>k.startsWith('stand-front'))],['walk',Object.keys(frames).filter(k=>k.startsWith('walk-isometric'))],['gestures',Object.keys(frames).filter(k=>/^(wave|glasses|stretch)-front/.test(k))],['seated',Object.keys(frames).filter(k=>/^(sit-transition|desk)-isometric/.test(k))],['floor',Object.keys(frames).filter(k=>/^(leisure|tiger-reach|play)-isometric|^lap-isometric/.test(k))]];
   for(const [name,keys] of groups){const scale=2,cellW=100*scale,cellH=135*scale,cols=Math.min(5,keys.length),overlays=[];for(const [i,key] of keys.entries()){const f=frames[key];overlays.push({input:await renderFrame(f,scale),left:(i%cols)*cellW+Math.round((cellW-f.width*scale)/2),top:Math.floor(i/cols)*cellH+cellH-(f.height+1)*scale});}await sharp({create:{width:cols*cellW,height:Math.ceil(keys.length/cols)*cellH,channels:4,background:'#e1d5c2'}}).composite(overlays).png().toFile(path.join(directory,`proof-${name}.png`));}

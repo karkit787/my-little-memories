@@ -1,3 +1,4 @@
+import { avatarScale, rasterAvatar, FRONT_AVATAR_REDUCTION } from '@/engine/avatarScale';
 import { AVATAR_DIRECTIONS, type AvatarAction, type AvatarDirection } from '@/engine/avatarAnimations';
 import type { AvatarAnimationFrame } from '@/engine/avatarAnimationTypes';
 import type { AvatarArtworkPlacement, AvatarChairOffset } from '@/engine/avatarArtwork';
@@ -59,7 +60,7 @@ function withLapTiger(frame:AvatarAnimationFrame,perspective:Perspective,elapsed
 /** Native hand offsets measured from the seated typing and mouse drawings.
  * Invert the existing isometric projection to position the original chair so
  * those grips reach the desktop's actual attachment surface. */
-function deskChairOffset(action:AvatarAction):AvatarChairOffset {
+function deskChairOffset(action:AvatarAction,reduction:number):AvatarChairOffset {
   const mouse=action==='mouse';
   const attachment=mouse?deskAttachments.mouse:deskAttachments.keyboard;
   const target=surfacePoint(attachment.surface,attachment.u+attachment.width/2,attachment.v+attachment.length/2,attachment.height);
@@ -71,20 +72,22 @@ function deskChairOffset(action:AvatarAction):AvatarChairOffset {
   const original=surfacePoint(chairSurface,chairSurface.width/2,chairSurface.length/2);
   const frontGrip=mouse?29:4;
   const frontTarget=mouse?geo.desk.mouse.x+geo.desk.mouse.width/2:geo.desk.keyboard.x+geo.desk.keyboard.width/2;
-  return {frontX:Math.round(frontTarget-frontGrip-geo.chair.centerX),roomX:Math.round((sum+difference)/2-original.x),roomDepth:Math.round((sum-difference)/2-original.depth)};
+  return {frontX:Math.round(frontTarget-frontGrip*avatarScale('front',reduction)-geo.chair.centerX),roomX:Math.round((sum+difference)/2-original.x),roomDepth:Math.round((sum-difference)/2-original.depth)};
 }
 
-export function animationPlacement(frame:AvatarAnimationFrame,action:AvatarAction,perspective:Perspective,direction:AvatarDirection,elapsedMs:number):AvatarArtworkPlacement {
+export function animationPlacement(frame:AvatarAnimationFrame,action:AvatarAction,perspective:Perspective,direction:AvatarDirection,elapsedMs:number,reduction=FRONT_AVATAR_REDUCTION):AvatarArtworkPlacement {
+  const scale=avatarScale(perspective,reduction);
   const onChair=frame.support==='chairSeat';
   if(onChair){
-    const offset=deskChairOffset(action);
+    const offset=deskChairOffset(action,reduction);
     const original=surfacePoint(chairSurface,chairSurface.width/2,chairSurface.length/2);
-    return {...frame,chairOffset:offset,frontPosition:{x:geo.chair.centerX+offset.frontX,depth:geo.chair.seatDepth,elevation:geo.chair.seatElevation},roomPosition:{...original,x:original.x+offset.roomX,depth:original.depth+offset.roomDepth}};
+    return {...rasterAvatar(frame,perspective,reduction),alreadyRasterized:true,chairOffset:offset,frontPosition:{x:geo.chair.centerX+offset.frontX,depth:geo.chair.seatDepth,elevation:geo.chair.seatElevation-Math.round(25*(1-avatarScale('front',reduction)))},roomPosition:{...original,x:original.x+offset.roomX,depth:original.depth+offset.roomDepth}};
   }
   const pet=petActions.has(action);
-  const placed=action==='lapTiger'?withLapTiger(frame,perspective,elapsedMs):pet&&perspective==='isometric'?reflect(frame):frame;
+  const raster=rasterAvatar(pet&&perspective==='isometric'?reflect(frame):frame,perspective,reduction);
+  const placed=action==='lapTiger'?withLapTiger(raster,perspective,elapsedMs):raster;
   const beside=action==='sitTiger';
-  const frontPosition={x:pet?tigerInitial.worldX+24:tigerInitial.worldX-(beside?44:52),depth:tigerInitial.worldDepth-(pet||beside?3:7),elevation:0};
+  const frontPosition={x:pet?tigerInitial.worldX+Math.round(24*scale):tigerInitial.worldX-(beside?44:52),depth:tigerInitial.worldDepth-(pet||beside?3:7),elevation:0};
   if(action==='walk'){
     // A short review path shares one logical position and clock across both cameras.
     // It repeats for inspection; full obstacle-aware navigation belongs to the next phase.
@@ -97,5 +100,5 @@ export function animationPlacement(frame:AvatarAnimationFrame,action:AvatarActio
   // Petting artwork has a left-facing reaching pose in the isometric camera;
   // its support point stays beside Tiger instead of overlapping the cat.
   const roomPosition=pet?{x:catRoom.x+2,depth:catRoom.depth-29,elevation:0}:roomPoint('floor',frontPosition);
-  return {...placed,frontPosition,roomPosition};
+  return {...placed,alreadyRasterized:true,frontPosition,roomPosition};
 }

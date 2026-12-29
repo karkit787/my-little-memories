@@ -1,3 +1,4 @@
+import { AVATAR_STANDING_WORLD_HEIGHT, rasterAvatar } from './avatarScale';
 import { projectWorldPoint, type RoomGeometry } from './geometry';
 import type { WorldPoint } from './navigation';
 import type { PixelPoint, PixelSpan } from './pixelArt';
@@ -13,7 +14,7 @@ export const AVATAR_ARTWORK_GEOMETRY = {
   floorFootprint: { width: 18, length: 12 },
   navigationClearance: 12,
   seatedFootprint: { width: 24, length: 28 },
-  standingWorldHeight: 104,
+  standingWorldHeight: AVATAR_STANDING_WORLD_HEIGHT,
   seatedWorldHeight: 80,
 } as const;
 
@@ -27,6 +28,8 @@ export interface AvatarArtworkPlacement {
   support: 'floor' | 'chairSeat';
   /** Optional interaction placement of the original adjustable chair. */
   chairOffset?: AvatarChairOffset;
+  frontReduction?: number;
+  alreadyRasterized?: boolean;
 }
 
 /** The same original chair, translated to a desk interaction anchor. */
@@ -62,9 +65,10 @@ export function avatarArtworkBounds(avatar: AvatarArtworkPlacement): WorldBounds
 }
 
 export function drawAvatarArtwork(ctx: CanvasRenderingContext2D, avatar: AvatarArtworkPlacement, perspective: Perspective, rows?: { from: number; to: number }): PixelPoint {
+  const raster = avatar.alreadyRasterized ? avatar : rasterAvatar(avatar, perspective, avatar.frontReduction);
   const position = avatar.roomPosition;
   const support = perspective === 'front' ? projectWorldPoint(avatar.frontPosition) : projectIso(position.x, position.depth, position.elevation);
-  const origin = { x: Math.round(support.x - avatar.anchor.x), y: Math.round(support.y - avatar.anchor.y) };
+  const origin = { x: Math.round(support.x - raster.anchor.x), y: Math.round(support.y - raster.anchor.y) };
   if (avatar.support === 'floor') {
     ctx.save();
     ctx.globalAlpha = .23;
@@ -72,9 +76,9 @@ export function drawAvatarArtwork(ctx: CanvasRenderingContext2D, avatar: AvatarA
     ctx.restore();
   }
   if (rows) {
-    ctx.save();ctx.beginPath();ctx.rect(origin.x,origin.y+rows.from,avatar.sprite.width,rows.to-rows.from);ctx.clip();
+    ctx.save();ctx.beginPath();ctx.rect(origin.x,origin.y+rows.from,raster.sprite.width,rows.to-rows.from);ctx.clip();
   }
-  drawSprite(ctx, avatar.sprite, origin.x, origin.y);
+  drawSprite(ctx, raster.sprite, origin.x, origin.y);
   if(rows)ctx.restore();
   return origin;
 }

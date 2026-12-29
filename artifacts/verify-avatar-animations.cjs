@@ -54,3 +54,25 @@ for(const action of ['seat','typing','mouse','monitor','sitDown','standUp'])for(
   assert.deepEqual(surfacePoint(surface,surface.width/2,surface.length/2),placement.roomPosition);assert.equal(shifted.chair.centerX,placement.frontPosition.x);
 }
 console.log('PASS chair interaction placement, preserved chair geometry and hip contact anchors');
+const {avatarScale,rasterAvatar,avatarFrameMetrics,AVATAR_LOGICAL_FRAME}=require('../src/engine/avatarScale.ts');
+for(const view of ['front','isometric'])for(const action of AVATAR_ACTIONS)for(const direction of AVATAR_DIRECTIONS){
+  for(const frame of getAvatarAnimation(action.id,view,direction).frames){
+    const scale=avatarScale(view),raster=rasterAvatar(frame,view),metrics=avatarFrameMetrics(raster);
+    assert(Math.abs(raster.sprite.width-frame.sprite.width*scale)<=1.5);
+    assert(Math.abs(raster.sprite.height-frame.sprite.height*scale)<=1.5);
+    assert.equal(metrics.trimOffset.x+raster.anchor.x,AVATAR_LOGICAL_FRAME.anchor.x);
+    assert.equal(metrics.trimOffset.y+raster.anchor.y,AVATAR_LOGICAL_FRAME.anchor.y);
+    assert(metrics.trimOffset.x>=0&&metrics.trimOffset.y>=0);
+    assert(metrics.trimOffset.x+raster.sprite.width<=AVATAR_LOGICAL_FRAME.width);
+    assert(metrics.trimOffset.y+raster.sprite.height<=AVATAR_LOGICAL_FRAME.height);
+    if(frame.support==='floor')assert.equal(raster.anchor.y,raster.sprite.height-1);
+    if(view==='isometric')assert.equal(raster.sprite,frame.sprite);
+  }
+}
+for(const view of ['front','isometric'])for(const direction of AVATAR_DIRECTIONS){
+  const frames=getAvatarAnimation('walk',view,direction).frames;
+  const heads=frames.map(f=>f.sprite.rows.slice(0,Math.floor(f.sprite.height*.25)).map(row=>row.replace(/^\.+|\.+$/g,'')).slice(0,25));
+  assert(heads.every(head=>JSON.stringify(head)===JSON.stringify(heads[0])),`${view} ${direction}: consistent head pixels`);
+  assert(Math.max(...frames.map(f=>f.sprite.height))-Math.min(...frames.map(f=>f.sprite.height))<=5,`${view} ${direction}: gait height`);
+}
+console.log('PASS shared logical frame, uniform projection, fixed directional heads, preserved ground anchors and bounded gait bob');

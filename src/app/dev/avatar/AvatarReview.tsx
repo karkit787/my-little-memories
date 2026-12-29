@@ -16,7 +16,7 @@ import type { PixelSprite } from '@/engine/types';
 import { MOCK_ALBUMS } from '@/data/mockAlbums';
 import './review.css';
 
-type Location = 'tiger' | 'desk' | 'door' | 'chair';
+type Location = 'tiger' | 'desk' | 'door' | 'chair' | 'besideChair';
 const locations = [
   { id: 'tiger', title: 'Beside Tiger' },
   { id: 'desk', title: 'Beside the desk' },
@@ -36,6 +36,10 @@ function createPlacement(sprite: PixelSprite, location: Location, perspective: P
       frontPosition: { x: geo.chair.centerX, depth: geo.chair.seatDepth, elevation: geo.chair.seatElevation },
       roomPosition: surfacePoint(chairSurface, chairSurface.width / 2, chairSurface.length / 2),
     };
+  }
+  if (location === 'besideChair') {
+    const frontPosition = { x: geo.chair.centerX - 40, depth: geo.floorY + 23, elevation: 0 };
+    return { sprite, anchor, support: 'floor', frontPosition, roomPosition: roomPoint('floor', frontPosition) };
   }
   if (location === 'desk') {
     const desk = worldObjects.desk;
@@ -79,7 +83,7 @@ function SpritePair({ variant, scale }: { variant: AvatarProportionVariant; scal
   </div>;
 }
 
-function RoomStudy({ sprite, title, perspective, location }: { sprite: PixelSprite; title: string; perspective: Perspective; location: Location }) {
+export function RoomStudy({ sprite, title, perspective, location, reduction }: { sprite: PixelSprite; title: string; perspective: Perspective; location: Location; reduction?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const size = perspective === 'front' ? DESKTOP_SIZE : ISO_SIZE;
   useEffect(() => {
@@ -92,13 +96,13 @@ function RoomStudy({ sprite, title, perspective, location }: { sprite: PixelSpri
     const frame = {
       timeOfDay: 'afternoon' as const, environment, albums: buildAlbumVisuals(MOCK_ALBUMS),
       hoveredId: null, openingId: null, particles: createInitialParticles(), tiger, elapsedMs: 0,
-      avatarArtwork: createPlacement(sprite, location, perspective),
+      avatarArtwork: { ...createPlacement(sprite, location, perspective), frontReduction: reduction ?? 0 },
     };
     if (perspective === 'front') renderMemoryRoom(ctx, frame);
     else renderIsometric(ctx, frame);
-  }, [sprite, perspective, location]);
+  }, [sprite, perspective, location, reduction]);
   return <figure className="avatar-room">
-    <figcaption>{title} · {sprite.width} × {sprite.height} px</figcaption>
+    <figcaption>{title}{reduction === undefined ? ` - ${sprite.width} x ${sprite.height} px` : null}</figcaption>
     <canvas ref={ref} width={size.width} height={size.height}
       aria-label={`${title}, ${perspectiveTitle(perspective)}, ${location}, native room resolution`} />
   </figure>;
