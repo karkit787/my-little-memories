@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ISO_SIZE, renderIsometric } from '@/engine/isometric';
 import { Perspective, projectIso, tigerRoomPoint } from '@/engine/world';
+import { characterPlacement, characterNavigationOrigin, commandCharacter, createCharacterState, DEFAULT_AVATAR_PREFERENCES, resumeCharacter, suspendCharacter, updateCharacter, updateTigerWithCharacter, type AvatarCommand, type AvatarPreferences } from '@/engine/avatarCharacter';
+import { avatarFloorFromScreen, avatarFrontPoint } from '@/engine/avatarNavigation';
+import { avatarArtworkMask } from '@/engine/avatarArtwork';
 import { Album } from '@/data/mockAlbums';
 import { computeRoomGeometry } from '@/engine/geometry';
 import { createInitialParticles, spawnHearts, updateParticles } from '@/engine/particles';
@@ -54,6 +57,19 @@ export function MemoryRoomCanvas({
   const hitboxesRef = useRef<InteractiveHitbox[]>([]);
   const particlesRef = useRef(createInitialParticles());
   const tigerRef = useRef(createInitialTigerState(computeRoomGeometry()));
+  const avatarRef=useRef(createCharacterState());
+  const avatarPlacementRef=useRef<ReturnType<typeof characterPlacement>|null>(null);
+  const [avatarPrefs,setAvatarPrefs]=useState<AvatarPreferences>(()=>{
+    if(typeof window==='undefined')return DEFAULT_AVATAR_PREFERENCES;
+    try {
+      const saved=JSON.parse(localStorage.getItem('little-memories-avatar')??'null');
+      return {visible:typeof saved?.visible==='boolean'?saved.visible:true,mode:['autonomous','manual','hybrid'].includes(saved?.mode)?saved.mode:'hybrid',resumeAfterMs:[15000,30000,60000].includes(saved?.resumeAfterMs)?saved.resumeAfterMs:30000};
+    }catch{return DEFAULT_AVATAR_PREFERENCES;}
+  });
+  const avatarPrefsRef=useRef(avatarPrefs);
+  const [avatarMenu,setAvatarMenu]=useState(false);
+  const [avatarNotice,setAvatarNotice]=useState('');
+  useEffect(()=>{if(!avatarPrefs.visible&&avatarPrefsRef.current.visible)suspendCharacter(avatarRef.current);avatarPrefsRef.current=avatarPrefs;try{localStorage.setItem('little-memories-avatar',JSON.stringify(avatarPrefs));}catch{}},[avatarPrefs]);
   const debugQueryHandledRef = useRef(false);
   const [showDebug, setShowDebug] = useState(
     () => process.env.NODE_ENV !== 'production' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1'
@@ -219,7 +235,12 @@ export function MemoryRoomCanvas({
       if (!motionReduced) {
         elapsedMsRef.current += dt;
         updateParticles(particlesRef.current, dt, 158);
-        updateTigerState(tigerRef.current, dt, geo, {hour:state.hour,weather:state.atmosphere.weather});
+        const avatar=avatarRef.current, prefs=avatarPrefsRef.current;
+        updateTigerWithCharacter(tigerRef.current,avatar,prefs,dt,geo,{hour:state.hour,weather:state.atmosphere.weather});
+        updateCharacter(avatar,dt,tigerRef.current,prefs,{hour:state.hour,weather:state.atmosphere.weather});
+      } else if(avatarPrefsRef.current.visible && avatarRef.current.manualRemainingMs>0) {
+        if(avatarRef.current.request?.command==='lapTiger'&&avatarRef.current.action==='sitTiger')updateTigerState(tigerRef.current,dt,geo);
+        updateCharacter(avatarRef.current,dt,tigerRef.current,{...avatarPrefsRef.current,mode:'manual'},{hour:state.hour,weather:state.atmosphere.weather});
       }
       const environment=atmosphereRef.current.update(state.hour,{...state.atmosphere,reducedMotion:motionReduced},dt,elapsedMsRef.current);
 
@@ -247,6 +268,9 @@ export function MemoryRoomCanvas({
         if (background) renderRoomScenery(background, w, h, Math.round(c.x / c.scale), Math.round(c.y / c.scale), environment);
       }
 
+      const avatar=avatarRef.current, prefs=avatarPrefsRef.current;
+      const artwork=prefs.visible?characterPlacement(avatar,state.perspective,motionReduced):undefined;
+      avatarPlacementRef.current=artwork??null;
       hitboxesRef.current = (state.perspective === "isometric" ? renderIsometric : renderMemoryRoom)(ctx, {
         timeOfDay: state.timeOfDay,
         environment,
@@ -257,8 +281,15 @@ export function MemoryRoomCanvas({
         tiger: tigerRef.current,
         elapsedMs: elapsedMsRef.current,
         showDebug: state.showDebug,
+        avatarArtwork: artwork,
+        showTiger: !prefs.visible||avatar.action!=='lapTiger',
       });
 
+      if(prefs.visible&&avatar.destination&&avatar.request?.manual){
+        const target=state.perspective==='isometric'?projectIso(avatar.destination.x,avatar.destination.depth):{x:avatarFrontPoint(avatar.destination).x,y:avatarFrontPoint(avatar.destination).depth};
+        ctx.save();ctx.strokeStyle='#e6cf9a';ctx.globalAlpha=.8;ctx.beginPath();ctx.ellipse(target.x,target.y,5,2,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+      }
+      if(process.env.NODE_ENV!=='production')canvas.dataset.avatar=JSON.stringify({position:avatar.position,action:avatar.action,support:avatar.support,destination:avatar.destination,mode:prefs.mode,visible:prefs.visible,elapsedMs:avatar.elapsedMs,tigerHold:avatar.tigerHold});
       const monitor = hitboxesRef.current.find(h => h.id === "computer-monitor");
       if (monitor) canvas.dataset.monitor = JSON.stringify(state.perspective === "front" ? geo.monitor : monitor);
       rafId = requestAnimationFrame(frame);
@@ -290,6 +321,12 @@ export function MemoryRoomCanvas({
           return ((a.y > cy) !== (b.y > cy)) && cx < (b.x-a.x)*(cy-a.y)/(b.y-a.y)+a.x ? !inside : inside;
         }, false);
         if (hb.polygon && !contains(hb.polygon)) continue;
+        if(hb.id==='personal-avatar'){
+          const placement=avatarPlacementRef.current;if(!placement)continue;
+          const q=perspective==='isometric'?projectIso(placement.roomPosition.x,placement.roomPosition.depth,placement.roomPosition.elevation):{x:placement.frontPosition.x,y:placement.frontPosition.depth-placement.frontPosition.elevation};
+          const x=Math.floor(cx-Math.round(q.x-placement.anchor.x)),y=Math.floor(cy-Math.round(q.y-placement.anchor.y));
+          if(!avatarArtworkMask(placement.sprite).some(span=>span.y===y&&x>=span.from&&x<span.to))continue;
+        }
         if (hb.occludedBy?.some(contains)) continue;
         return hb;
       }
@@ -334,8 +371,14 @@ export function MemoryRoomCanvas({
     const coords = getCanvasCoords(clientX, clientY);
     if (!coords) return;
     const hit = findHitboxAt(coords.x, coords.y);
-    if (!hit) return;
-
+    if (!hit) {
+      if(avatarPrefsRef.current.mode!=='autonomous'){
+        const target=avatarFloorFromScreen(coords.x,coords.y,perspective);
+        if(target)commandCharacter(avatarRef.current,'walk',tigerRef.current,avatarPrefsRef.current,target);
+      }
+      setAvatarMenu(false);return;
+    }
+    if(hit.id==='personal-avatar'){setAvatarMenu(value=>!value);return;}
     if (hit.id === 'computer-monitor') {
       openComputer();
     } else if (hit.kind === 'album') {
@@ -367,6 +410,10 @@ export function MemoryRoomCanvas({
     }
   };
 
+  const issueAvatarCommand=(command:AvatarCommand)=>{
+    if(commandCharacter(avatarRef.current,command,tigerRef.current,avatarPrefsRef.current)){setAvatarMenu(false);setAvatarNotice('');}
+    else setAvatarNotice('No clear route right now. Try again shortly.');
+  };
   const openComputer = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -421,6 +468,15 @@ export function MemoryRoomCanvas({
           aria-label="Little Memories interactive pixel-art bedroom with Tiger"
           tabIndex={0}
           onKeyDown={(event) => {
+            const key=event.key.toLowerCase(),prefs=avatarPrefsRef.current;
+            if(prefs.visible&&prefs.mode!=='autonomous'&&['w','a','s','d'].includes(key)){
+              event.preventDefault();event.stopPropagation();
+              const position=characterNavigationOrigin(avatarRef.current),front=avatarFrontPoint(position);
+              const screen=perspective==='isometric'?projectIso(position.x,position.depth):{x:front.x,y:front.depth};
+              const target=avatarFloorFromScreen(screen.x+(key==='a'?-18:key==='d'?18:0),screen.y+(key==='w'?-7:key==='s'?7:0),perspective);
+              if(target)commandCharacter(avatarRef.current,'walk',tigerRef.current,prefs,target);
+              return;
+            }
             if (canPan && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
               event.preventDefault();
               const c = camera.current;
@@ -438,10 +494,21 @@ export function MemoryRoomCanvas({
 
       {perspective === "isometric" && showIsoZoom && <button type="button" className="room-zoom" aria-pressed={isoZoom} onClick={()=>{followRef.current=false;setFollowing(false);setIsoZoom(v=>!v);}}>{isoZoom?"Fit room":"Zoom room"}</button>}
       {canPan && <button className="room-pan-hint" onClick={() => { followRef.current = !followRef.current; setFollowing(followRef.current); }}>{following ? "Stop following Tiger" : "Swipe to explore | Follow Tiger"}</button>}
+      <div className="avatar-settings">
+        <button type="button" className="avatar-settings-toggle" aria-expanded={avatarMenu} onClick={()=>{setAvatarNotice('');setAvatarMenu(value=>!value);}}>Avatar</button>
+        {avatarMenu&&<section className="avatar-settings-panel" aria-label="Avatar settings">
+          <label><input type="checkbox" checked={avatarPrefs.visible} onChange={event=>setAvatarPrefs(p=>({...p,visible:event.target.checked}))}/> Show avatar</label>
+          <label>Control <select value={avatarPrefs.mode} onChange={event=>{const mode=event.target.value as AvatarPreferences['mode'];setAvatarPrefs(p=>({...p,mode}));if(mode==='autonomous')resumeCharacter(avatarRef.current);}}><option value="hybrid">Hybrid</option><option value="autonomous">Autonomous</option><option value="manual">Manual</option></select></label>
+          {avatarPrefs.mode==='hybrid'&&<label>Resume after <select value={avatarPrefs.resumeAfterMs} onChange={event=>setAvatarPrefs(p=>({...p,resumeAfterMs:Number(event.target.value)}))}><option value={15000}>15 seconds</option><option value={30000}>30 seconds</option><option value={60000}>1 minute</option></select></label>}
+          {avatarPrefs.visible&&<div className="avatar-settings-actions">{([['wave','Wave'],['desk','Sit at desk'],['readAlbum','Read an album'],['relax','Relax'],['listenMusic','Listen to music'],['petTiger','Pet Tiger'],['playTiger','Play with Tiger'],['sitTiger','Sit beside Tiger'],['lapTiger','Tiger on lap']] as [AvatarCommand,string][]).map(([command,label])=><button key={command} type="button" onClick={()=>issueAvatarCommand(command)}>{label}</button>)}<button type="button" onClick={()=>{resumeCharacter(avatarRef.current);setAvatarPrefs(p=>({...p,mode:'hybrid'}));setAvatarMenu(false);}}>Resume autonomous</button></div>}
+          {avatarNotice&&<p role="status">{avatarNotice}</p>}
+        </section>}
+      </div>
       <PixelTooltip hitbox={hoveredHitbox} position={tooltipPos} />
     </div>
   );
 }
+
 
 
 

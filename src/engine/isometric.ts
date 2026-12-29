@@ -580,6 +580,7 @@ export function renderIsometric(ctx:CanvasRenderingContext2D, frame:Frame, previ
         const y = origin.y + span.y, left = origin.x + span.from, right = origin.x + span.to;
         occlude([{ x: left, y }, { x: right, y }, { x: right, y: y + 1 }, { x: left, y: y + 1 }]);
       }
+      if(from===0)hit('personal-avatar','object','Avatar',[{x:origin.x,y:origin.y},{x:origin.x+artwork.sprite.width,y:origin.y},{x:origin.x+artwork.sprite.width,y:origin.y+to},{x:origin.x,y:origin.y+to}]);
     };
     const after = artworkOnSeat ? ['chair-seat', 'chair-far-arm', 'desktop'] : undefined;
     if (artworkOnSeat && chairOffset) {

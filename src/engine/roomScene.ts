@@ -640,23 +640,25 @@ export function renderMemoryRoom(
       hitboxes
     );
 
-    // A rear-facing seated artwork study is behind the chair backrest.
-    // The chair front and rear passes retain their ordinary Tiger ordering.
-    if (avatarArtwork?.support === 'chairSeat') drawAvatarArtwork(ctx, avatarArtwork, 'front');
-
-    // Depth is independent from projected Y and jump elevation.
-    const tigerBehindChair = getTigerRenderDepth(tiger) < geo.chair.depth;
-    if (tigerBehindChair) {
-      if (showTiger) drawTiger(ctx, tiger, particles, hoveredId, elapsedMs, hitboxes);
-      drawChairRear(ctx, geo);
-      drawChairFront(ctx, geo);
-    } else {
-      drawChairRear(ctx, geo);
-      if (showTiger) drawTiger(ctx, tiger, particles, hoveredId, elapsedMs, hitboxes);
-      drawChairFront(ctx, geo);
-    }
-
-    if (avatarArtwork?.support === 'floor') drawAvatarArtwork(ctx, avatarArtwork, 'front');
+    const drawAvatar = () => {
+      if (!avatarArtwork) return;
+      const origin=drawAvatarArtwork(ctx,avatarArtwork,'front');
+      hitboxes.push({id:'personal-avatar',kind:'object',label:'Avatar',x:origin.x,y:origin.y,width:avatarArtwork.sprite.width,height:avatarArtwork.sprite.height});
+    };
+    if (avatarArtwork?.support === 'chairSeat') drawAvatar();
+    const actors=[
+      ...(showTiger?[{id:'tiger',depth:getTigerRenderDepth(tiger),draw:()=>drawTiger(ctx,tiger,particles,hoveredId,elapsedMs,hitboxes)}]:[]),
+      ...(avatarArtwork?.support==='floor'?[{id:'avatar',depth:avatarArtwork.frontPosition.depth,draw:drawAvatar}]:[]),
+    ].sort((a,b)=>a.depth-b.depth);
+    for(const actor of actors)if(actor.depth<geo.chair.depth)actor.draw();
+    drawChairRear(ctx,geo);
+    // A person in front of the chair must cover its armrests and backrest.
+    // Keep Tiger's established ordering unless it is farther forward than that person.
+    const foregroundDepth=avatarArtwork?.support==='floor'&&avatarArtwork.frontPosition.depth>=geo.chair.floorY?avatarArtwork.frontPosition.depth:Infinity;
+    const inForeground=(actor:typeof actors[number])=>actor.depth>=foregroundDepth&&(actor.id==='avatar'||tiger.surface==='floor');
+    for(const actor of actors)if(actor.depth>=geo.chair.depth&&!inForeground(actor))actor.draw();
+    drawChairFront(ctx,geo);
+    for(const actor of actors)if(inForeground(actor))actor.draw();
 
     if (theme.sunbeamAlpha > 0) {
       ctx.save();

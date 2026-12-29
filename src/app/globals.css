@@ -188,3 +188,10 @@
   font: 12px var(--font-pixel);
   cursor: pointer;
 }
+.avatar-settings { position:absolute; z-index:25; top:calc(max(6px, env(safe-area-inset-top)) + 48px); left:82px; font:12px var(--font-pixel); color:#261a16; }
+.avatar-settings-toggle,.avatar-settings-panel button,.avatar-settings-panel select { background:#f7efe2; border:1px solid #75533d; padding:7px 9px; color:#261a16; cursor:pointer; }
+.avatar-settings-panel { display:grid; gap:10px; width:min(250px,calc(100vw - 94px)); padding:12px; margin-top:5px; background:#f7efe2; border:2px solid #75533d; box-shadow:3px 3px #261a1640; }
+.avatar-settings-panel label { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.avatar-settings-actions { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+.avatar-settings-actions button { min-height:32px; text-align:left; }
+.avatar-settings-panel p { line-height:1.5; color:#7b523b; }
