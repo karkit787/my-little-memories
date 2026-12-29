@@ -19,8 +19,9 @@ import {
   WHITE_MOUSE,
 } from './sprites/bedroom';
 import { drawChairFront, drawChairRear } from './sprites/chair';
-import { FRONT_TIGER_SCALE, FRONT_TIGER_ANCHOR, rasterFrontTiger } from './tigerScale';
+import { FRONT_TIGER_SCALE, FRONT_TIGER_LOGICAL, drawFrontTiger } from './tigerScale';
 import { TIGER_SPRITES } from './sprites/tiger';
+import { FRONT_STANDING, selectFrontTigerFrame } from './sprites/frontTiger';
 import {
   getTigerProjectedPaw,
   getTigerRenderDepth,
@@ -390,23 +391,23 @@ function drawTiger(
   elapsedMs: number,
   hitboxes: InteractiveHitbox[], scale = FRONT_TIGER_SCALE
 ): void {
-  const anim = TIGER_SPRITES[tiger.pose];
-  const frameIdx = getFrameIndex(elapsedMs, anim.frameDurationMs, anim.frames.length);
+  const standing=tiger.behavior==='recovering'&&tiger.elapsedInStateMs<180;
+  const sprite=standing?FRONT_STANDING:selectFrontTigerFrame(tiger.pose,tiger,elapsedMs);
   const projectedPaw = getTigerProjectedPaw(tiger);
   const projectedSurface = tiger.worldDepth - tiger.elevation;
   // Paw contact anchor is projected from independent depth and elevation values.
-  const sprite = rasterFrontTiger(anim.frames[frameIdx], scale);
-  const shadowX = Math.round(tiger.worldX - FRONT_TIGER_ANCHOR.x * scale);
+  const ratio=scale/FRONT_TIGER_SCALE;
+  const shadowX = Math.round(tiger.worldX - FRONT_TIGER_LOGICAL.anchor.x * ratio);
   const shadowY = Math.round(projectedSurface - 1);
   const tx = shadowX;
-  const ty = Math.round(projectedPaw.y - FRONT_TIGER_ANCHOR.y * scale);
+  const ty = Math.round(projectedPaw.y - FRONT_TIGER_LOGICAL.anchor.y * ratio);
   const isHovered = hoveredId === 'tiger';
 
   // Ground-projected contact shadow (stays on surface even while airborne)
-  fillDitherRect(ctx, shadowX + Math.round(4*scale), shadowY, Math.round(16*scale), 2, PALETTE.ink, 0.28);
+  fillDitherRect(ctx, shadowX + Math.round(4*1.35*ratio), shadowY, Math.round(16*1.35*ratio), 2, PALETTE.ink, 0.28);
 
   const shouldFlip =
-    tiger.pose === 'walk' ||
+    standing || tiger.pose === 'walk' ||
     tiger.pose === 'crouch' ||
     tiger.pose === 'jumpUp' ||
     tiger.pose === 'jumpDown' ||
@@ -414,10 +415,10 @@ function drawTiger(
       ? tiger.facingRight
       : false;
 
-  drawSprite(ctx, sprite, tx, ty, {
+  drawFrontTiger(ctx, sprite, tiger.worldX, projectedPaw.y, {
     flipX: shouldFlip,
     highlightColor: isHovered ? PALETTE.goldBright : undefined,
-  });
+  },scale);
 
   for (const h of particles.hearts) {
     const alpha = Math.sin((h.life / h.maxLife) * Math.PI);
@@ -432,8 +433,8 @@ function drawTiger(
     kind: 'cat',
     x: tx + 1,
     y: ty + 1,
-    width: sprite.width - 2,
-    height: sprite.height - 2,
+    width: Math.round(FRONT_TIGER_LOGICAL.width*ratio) - 2,
+    height: Math.round(FRONT_TIGER_LOGICAL.height*ratio) - 2,
     label: 'Tiger',
     subtitle: getTigerSubtitle(tiger),
   });

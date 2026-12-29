@@ -1,7 +1,7 @@
 import { avatarScale, rasterAvatar, FRONT_AVATAR_REDUCTION } from './avatarScale';
 import { AVATAR_DIRECTIONS, type AvatarAction, type AvatarDirection } from './avatarAnimations';
 import type { AvatarAnimationFrame } from './avatarAnimationTypes';
-import type { AvatarArtworkPlacement, AvatarChairOffset } from './avatarArtwork';
+import { registerFrontLapArtwork, type AvatarArtworkPlacement, type AvatarChairOffset } from './avatarArtwork';
 import { computeRoomGeometry } from './geometry';
 import { chairSurface, surfacePoint, type Perspective } from './world';
 import { deskInteraction } from './deskInteraction';
@@ -35,7 +35,8 @@ function withLapTiger(frame:AvatarAnimationFrame,perspective:Perspective,elapsed
   if(!cache){cache=new Map();lapSprites.set(frame.sprite,cache);}
   let sprite=cache.get(key);
   if(!sprite){
-    const tiger=perspective==='front'?rasterFrontTiger(animation.frames[index]):animation.frames[index];
+    const nativeTiger=animation.frames[index];
+    const tiger=perspective==='front'?rasterFrontTiger(nativeTiger):nativeTiger;
     const rows=frame.sprite.rows.map(row=>[...row]);
     const palette={...frame.sprite.palette};
     const remap=new Map<string,string>();
@@ -51,6 +52,7 @@ function withLapTiger(frame:AvatarAnimationFrame,perspective:Perspective,elapsed
       rows[dy][dx]=mapped;
     }));
     sprite={...frame.sprite,rows:rows.map(row=>row.join('')),palette};cache.set(key,sprite);
+    if(perspective==='front')registerFrontLapArtwork(sprite,{avatar:frame.sprite,tiger:nativeTiger,support:{x:supportX,y:supportY}});
   }
   return {...frame,sprite};
 }

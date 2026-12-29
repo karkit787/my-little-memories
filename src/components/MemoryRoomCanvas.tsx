@@ -27,6 +27,7 @@ import {
 import { InteractiveHitbox, TimeOfDay } from '@/engine/types';
 import { PixelTooltip } from './PixelTooltip';
 import { AtmosphereController, AtmosphereSettings } from '@/engine/atmosphere';
+import { FRONT_ROOM_BACKING_SCALE } from '@/engine/tigerScale';
 
 interface MemoryRoomCanvasProps {
   perspective: Perspective;
@@ -228,6 +229,8 @@ export function MemoryRoomCanvas({
       const state = renderStateRef.current;
       const baseSize = state.perspective === "isometric" ? ISO_SIZE : DESKTOP_SIZE;
       if(state.hidden || document.hidden) { rafId=requestAnimationFrame(frame); return; }
+      const backing=state.perspective==='front'?FRONT_ROOM_BACKING_SCALE:1;
+      ctx.setTransform(backing,0,0,backing,0,0);
       ctx.imageSmoothingEnabled = false;
 
       const geo = computeRoomGeometry();
@@ -436,8 +439,10 @@ export function MemoryRoomCanvas({
         <canvas
           ref={canvasRef}
           data-perspective={perspective}
-          width={baseSize.width}
-          height={baseSize.height}
+          data-logical-width={baseSize.width}
+          data-logical-height={baseSize.height}
+          width={baseSize.width*(perspective==='front'?FRONT_ROOM_BACKING_SCALE:1)}
+          height={baseSize.height*(perspective==='front'?FRONT_ROOM_BACKING_SCALE:1)}
           onPointerDown={(e) => {
             suppressClick.current = false;
             if (!canPan || !e.isPrimary || e.button !== 0) return;

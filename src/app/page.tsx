@@ -14,8 +14,8 @@ import { EnvironmentProvider, useEnvironment, clockParts } from '@/components/En
 import { MusicProvider } from '@/components/MusicProvider';
 import { SpotifyProvider } from '@/components/spotify/SpotifyProvider';
 import { BedroomMiniPlayer } from '@/components/tigeros/Tigerfy';
-import { Perspective } from '@/engine/world';
-import { computeRoomGeometry } from '@/engine/geometry';
+import { Perspective, ISO_SIZE } from '@/engine/world';
+import { computeRoomGeometry, ROOM_SIZE } from '@/engine/geometry';
 
 export default function HomePage() {
   return <EnvironmentProvider><MusicProvider><SpotifyProvider><MediaAccessProvider><Bedroom/></MediaAccessProvider></SpotifyProvider></MusicProvider></EnvironmentProvider>;
@@ -46,7 +46,8 @@ function Bedroom(){
     const canvas=document.querySelector<HTMLCanvasElement>('canvas[aria-label="Little Memories interactive pixel-art bedroom with Tiger"]');
     if(!canvas)return;
     const rect=canvas.getBoundingClientRect(),monitor=canvas.dataset.monitor ? JSON.parse(canvas.dataset.monitor) : computeRoomGeometry().monitor;
-    setComputerOrigin(new DOMRect(rect.left+(monitor.x+2)*rect.width/canvas.width,rect.top+(monitor.y+2)*rect.height/canvas.height,(monitor.width-4)*rect.width/canvas.width,(monitor.height-5)*rect.height/canvas.height));
+    const size=canvas.dataset.perspective==='isometric'?ISO_SIZE:ROOM_SIZE;
+    setComputerOrigin(new DOMRect(rect.left+(monitor.x+2)*rect.width/size.width,rect.top+(monitor.y+2)*rect.height/size.height,(monitor.width-4)*rect.width/size.width,(monitor.height-5)*rect.height/size.height));
     setAppRequest(prev=>({id,seq:(prev?.seq||0)+1}));setComputerOpen(true);
   };
   useEffect(()=>{

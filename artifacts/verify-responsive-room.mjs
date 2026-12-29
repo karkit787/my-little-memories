@@ -39,8 +39,8 @@ for (const [width, height] of [[1920,1080],[1440,900],[1366,768],[2560,1440],[34
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 });
   await send('Page.navigate', { url: 'http://localhost:3100/?progress=0' });
   await sleep(900);
-  const result = await evaluate(`(()=>{const c=document.querySelector('${selector}');if(!c)return null;const r=c.getBoundingClientRect();return {width:c.width,height:c.height,ratio:r.width/r.height,scroll:document.documentElement.scrollWidth,scrollHeight:document.documentElement.scrollHeight}})()`);
-  assert(result && result.width === 400 && result.height === 225 && Math.abs(result.ratio - 400/225)<.01 && result.scroll === width && result.scrollHeight === height, width+'x'+height+' canonical canvas and viewport');
+  const result = await evaluate(`(()=>{const c=document.querySelector('${selector}');if(!c)return null;const r=c.getBoundingClientRect();return {width:c.width,height:c.height,logicalWidth:Number(c.dataset.logicalWidth),logicalHeight:Number(c.dataset.logicalHeight),ratio:r.width/r.height,scroll:document.documentElement.scrollWidth,scrollHeight:document.documentElement.scrollHeight}})()`);
+  assert(result && result.width === 1600 && result.height === 900 && result.logicalWidth===400 && result.logicalHeight===225 && Math.abs(result.ratio - 400/225)<.01 && result.scroll === width && result.scrollHeight === height, width+'x'+height+' canonical room, native backing raster and viewport');
   await shot(width+'x'+height);
 }
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });

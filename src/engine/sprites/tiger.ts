@@ -30,7 +30,7 @@ export type TigerPose =
   | 'jumpDown'
   | 'land';
 
-export const TIGER_SPRITES: Record<TigerPose, AnimatedSprite> = {
+export const LEGACY_TIGER_SPRITES: Record<TigerPose, AnimatedSprite> = {
   /** Curled up sleeping with subtle breathing */
   sleep: {
     frameDurationMs: 1100,
@@ -770,3 +770,5 @@ export const TIGER_SPRITES: Record<TigerPose, AnimatedSprite> = {
     ],
   },
 };
+
+export { FRONT_TIGER_SPRITES as TIGER_SPRITES } from './frontTiger';

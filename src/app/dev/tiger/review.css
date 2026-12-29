@@ -1,0 +1,14 @@
+﻿.tiger-review{max-width:1200px;margin:auto;padding:28px;color:#27201c;background:#f3ede2;font:16px system-ui,sans-serif;min-height:100vh}
+.tiger-review h1{font-size:28px;margin:0 0 12px}.tiger-review h2{margin:24px 0 12px;font-size:21px}
+.tiger-review p{max-width:820px;line-height:1.5}.tiger-review .controls{display:flex;gap:20px;align-items:center}
+.tiger-review button,.tiger-review select{background:#fff8eb;border:1px solid #9c8772;padding:6px 10px;color:#292019}
+.tiger-review label{display:inline-flex;gap:8px;align-items:center}
+.tiger-review .comparison{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;text-align:center}
+.tiger-review figure{margin:0;background:#e1d5c2;padding:8px;min-width:0}
+.tiger-review canvas{image-rendering:pixelated;display:block;margin:auto}
+.tiger-review .sprite{width:180px;max-width:100%;height:auto}
+.tiger-review figcaption{font-size:13px;color:#54463a;padding:4px}
+.tiger-review .room-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.tiger-review .room{width:100%;height:auto}
+@media(max-width:650px){.tiger-review{padding:10px}.tiger-review .room-comparison{grid-template-columns:1fr}}
+

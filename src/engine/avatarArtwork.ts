@@ -6,6 +6,7 @@ import type { PixelPoint, PixelSpan } from './pixelArt';
 import { pixelEllipse } from './pixelArt';
 import { PALETTE } from './palette';
 import { drawSprite } from './renderer';
+import { drawFrontTiger, FRONT_ROOM_BACKING_SCALE } from './tigerScale';
 import type { PixelSprite } from './types';
 import { projectIso, type Perspective, type WorldBounds, type SupportSurface } from './world';
 
@@ -31,6 +32,16 @@ export interface AvatarArtworkPlacement {
   chairOffset?: AvatarChairOffset;
   frontReduction?: number;
   alreadyRasterized?: boolean;
+}
+
+interface LapArtwork {
+  avatar:PixelSprite;
+  tiger:PixelSprite;
+  support:PixelPoint;
+}
+const lapArtwork=new WeakMap<PixelSprite,LapArtwork>();
+export function registerFrontLapArtwork(composite:PixelSprite,artwork:LapArtwork) {
+  lapArtwork.set(composite,artwork);
 }
 
 /** The same original chair, translated to a desk interaction anchor. */
@@ -79,7 +90,24 @@ export function drawAvatarArtwork(ctx: CanvasRenderingContext2D, avatar: AvatarA
   if (rows) {
     ctx.save();ctx.beginPath();ctx.rect(origin.x,origin.y+rows.from,raster.sprite.width,rows.to-rows.from);ctx.clip();
   }
-  drawSprite(ctx, raster.sprite, origin.x, origin.y);
+  const lap=perspective==='front'&&ctx.getTransform().a>=FRONT_ROOM_BACKING_SCALE?lapArtwork.get(raster.sprite):undefined;
+  if(lap){
+    drawSprite(ctx,lap.avatar,origin.x,origin.y);
+    ctx.save();ctx.beginPath();ctx.rect(origin.x,origin.y,lap.avatar.width,lap.avatar.height);ctx.clip();
+    drawFrontTiger(ctx,lap.tiger,origin.x+lap.support.x,origin.y+lap.support.y);
+    // The original foreground hand pixels cradle the native-resolution cat.
+    const hands=new Set(['l','m','n','s','b']);
+    lap.avatar.rows.forEach((row,y)=>{
+      if(y<=lap.avatar.height*.78)return;
+      [...row].forEach((key,x)=>{
+        if(hands.has(key)&&lap.avatar.palette[key]){
+          ctx.fillStyle=lap.avatar.palette[key]!;
+          ctx.fillRect(origin.x+x,origin.y+y,1,1);
+        }
+      });
+    });
+    ctx.restore();
+  }else drawSprite(ctx, raster.sprite, origin.x, origin.y);
   if(rows)ctx.restore();
   return origin;
 }

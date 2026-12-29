@@ -12,7 +12,7 @@ export function TigerMascot({ pose = 'sit', size = 48 }: { pose?: TigerPose; siz
     const animation = TIGER_SPRITES[pose];
     let frame = 0;
     const paint = () => {
-      ctx.clearRect(0, 0, 24, 20);
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       drawSprite(ctx, animation.frames[frame++ % animation.frames.length], 0, 0);
     };
     paint();
@@ -20,7 +20,8 @@ export function TigerMascot({ pose = 'sit', size = 48 }: { pose?: TigerPose; siz
     const timer = setInterval(paint, animation.frameDurationMs);
     return () => clearInterval(timer);
   }, [pose]);
-  return <canvas ref={canvas} width={24} height={20} style={{ width: size, height: size * 20 / 24, imageRendering: 'pixelated' }} aria-label="Tiger" />;
+  const sprite=TIGER_SPRITES[pose].frames[0];
+  return <canvas ref={canvas} width={sprite.width} height={sprite.height} style={{ width: size, height: size * 20 / 24, imageRendering: 'pixelated' }} aria-label="Tiger" />;
 }
 
 export type IconName = 'browser' | 'tube' | 'albums' | 'trash' | 'exit' | 'music' | 'clock' | 'atmosphere';
